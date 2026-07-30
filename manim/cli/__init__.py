@@ -9,9 +9,5 @@ Available commands
 .. autosummary::
    :toctree: ../reference
 
-   cfg
-   checkhealth
-   init
-   plugins
    render
 """
