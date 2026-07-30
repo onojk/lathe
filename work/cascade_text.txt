@@ -1,0 +1,13 @@
+manim.animation.numbers	manim.mobject.text.numbers
+manim.mobject.geometry.labeled	manim.mobject.text.tex_mobject
+manim.mobject.graph	manim.mobject.text.tex_mobject
+manim.mobject.graphing.scale	manim.mobject.text.numbers
+manim.mobject.graphing.functions	None
+manim.mobject.graphing.number_line	manim.mobject.text.numbers
+manim.mobject.graphing.coordinate_systems	manim.mobject.text.tex_mobject
+manim.mobject.svg.brace	manim.mobject.text.tex_mobject
+manim.mobject.graphing.probability	manim.mobject.text.tex_mobject
+manim.mobject.matrix	manim.mobject.text.numbers
+manim.mobject.table	manim.mobject.text.numbers
+manim.scene.vector_space_scene	manim.mobject.text.tex_mobject
+manim.utils.debug	manim.mobject.text.numbers

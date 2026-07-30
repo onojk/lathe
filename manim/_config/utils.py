@@ -29,7 +29,6 @@ import numpy as np
 from manim import constants
 from manim.constants import RendererType
 from manim.utils.color import ManimColor
-from manim.utils.tex import TexTemplate
 
 if TYPE_CHECKING:
     from enum import EnumMeta
@@ -302,8 +301,6 @@ class ManimConfig(MutableMapping):
         "seed",
         "show_in_file_browser",
         "tex_dir",
-        "tex_template",
-        "tex_template_file",
         "text_dir",
         "upto_animation_number",
         "renderer",
@@ -379,8 +376,6 @@ class ManimConfig(MutableMapping):
         """
         if isinstance(obj, ManimConfig):
             self._d.update(obj._d)
-            if obj.tex_template:
-                self.tex_template = obj.tex_template
 
         elif isinstance(obj, dict):
             # First update the underlying _d, then update other properties
@@ -674,10 +669,6 @@ class ManimConfig(MutableMapping):
             self["frame_width"] = width
 
         # other logic
-        tex_template_file = parser["CLI"].get("tex_template_file")
-        if tex_template_file:
-            self.tex_template_file = Path(tex_template_file)
-
         progress_bar = parser["CLI"].get("progress_bar")
         if progress_bar:
             self.progress_bar = progress_bar
@@ -841,10 +832,6 @@ class ManimConfig(MutableMapping):
             # --media_dir overrides the default.cfg file
             if hasattr(args, "media_dir") and args.media_dir:
                 self.media_dir = args.media_dir
-
-        # Handle --tex_template
-        if args.tex_template:
-            self.tex_template = TexTemplate.from_file(args.tex_template)
 
         if self.renderer == RendererType.OPENGL and args.write_to_movie is None:
             # --write_to_movie was not passed on the command line, so don't generate video.
@@ -1770,39 +1757,6 @@ class ManimConfig(MutableMapping):
     @scene_names.setter
     def scene_names(self, value: list[str]) -> None:
         self._d.__setitem__("scene_names", value)
-
-    @property
-    def tex_template(self) -> TexTemplate:
-        """Template used when rendering Tex.  See :class:`.TexTemplate`."""
-        if not hasattr(self, "_tex_template") or not self._tex_template:  # type: ignore[has-type]
-            fn = self._d["tex_template_file"]
-            if fn:
-                self._tex_template = TexTemplate.from_file(fn)
-            else:
-                self._tex_template = TexTemplate()
-        return self._tex_template
-
-    @tex_template.setter
-    def tex_template(self, val: TexTemplate) -> None:
-        if isinstance(val, TexTemplate):
-            self._tex_template = val
-
-    @property
-    def tex_template_file(self) -> Path:
-        """File to read Tex template from (no flag).  See :class:`.TexTemplate`."""
-        return self._d["tex_template_file"]
-
-    @tex_template_file.setter
-    def tex_template_file(self, val: str) -> None:
-        if val:
-            if not os.access(val, os.R_OK):
-                logger.warning(
-                    f"Custom TeX template {val} not found or not readable.",
-                )
-            else:
-                self._d["tex_template_file"] = Path(val)
-        else:
-            self._d["tex_template_file"] = val  # actually set the falsy value
 
     @property
     def plugins(self) -> list[str]:
