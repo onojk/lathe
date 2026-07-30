@@ -15,7 +15,7 @@ rm -rf "$OUT"; mkdir -p "$OUT"
 rc=0
 for S in CrankTowerS TollS WanderS; do
   log=$OUT/$S.log
-  if ! timeout 900 $FORK/.venv/bin/manim -qm --disable_caching -o "$S" smoke.py "$S" >"$log" 2>&1; then
+  if ! timeout 300 $FORK/.venv/bin/manim -qm --disable_caching -o "$S" smoke.py "$S" >"$log" 2>&1; then
     echo "FAIL  $S  -- render errored"
     grep -E "Error|Exception|ModuleNotFound|ImportError" "$log" | head -3 | sed 's/^/        /'
     rc=1; continue

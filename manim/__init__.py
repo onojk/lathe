@@ -29,19 +29,15 @@ from .animation.animation import *
 from .animation.changing import *
 from .animation.composition import *
 from .camera.camera import *
-from .camera.mapping_camera import *
 from .camera.moving_camera import *
-from .camera.multi_camera import *
 from .constants import *
 from .mobject.frame import *
 from .mobject.geometry.arc import *
-from .mobject.geometry.boolean_ops import *
 from .mobject.geometry.line import *
 from .mobject.geometry.polygram import *
 from .mobject.geometry.shape_matchers import *
 from .mobject.geometry.tips import *
 from .mobject.mobject import *
-from .mobject.svg.svg_mobject import *
 from .mobject.types.image_mobject import *
 from .mobject.types.point_cloud_mobject import *
 from .mobject.types.vectorized_mobject import *
@@ -51,7 +47,6 @@ from .scene.moving_camera_scene import *
 from .scene.scene import *
 from .scene.scene_file_writer import *
 from .scene.section import *
-from .scene.zoomed_scene import *
 from .utils import color, rate_functions, unit
 from .utils.bezier import *
 from .utils.color import *
