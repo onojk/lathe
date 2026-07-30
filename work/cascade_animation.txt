@@ -1,0 +1,2 @@
+manim.mobject.logo	None
+manim.mobject.vector_field	None

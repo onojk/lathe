@@ -17,6 +17,36 @@ import sys
 FORK = "/home/onojk123/manimfork"
 PY = f"{FORK}/.venv/bin/python"
 
+# The phase-1 render-hot set. These execute lines while frames are being made, so
+# a cascade that wants to delete one has mis-diagnosed: the module needs a stub,
+# not a grave. (Learned the hard way on the opengl cut, where letting the cascade
+# run unguarded deleted mobject.py and cairo_renderer.py and produced a fork that
+# imported fine and rendered nothing.)
+PROTECTED = {
+    "manim._config",
+    "manim._config.utils",
+    "manim.animation.animation",
+    "manim.animation.changing",
+    "manim.camera.camera",
+    "manim.constants",
+    "manim.mobject.geometry.arc",
+    "manim.mobject.geometry.line",
+    "manim.mobject.geometry.polygram",
+    "manim.mobject.mobject",
+    "manim.mobject.types.vectorized_mobject",
+    "manim.renderer.cairo_renderer",
+    "manim.scene.scene",
+    "manim.scene.scene_file_writer",
+    "manim.scene.section",
+    "manim.utils.bezier",
+    "manim.utils.color.core",
+    "manim.utils.family",
+    "manim.utils.file_ops",
+    "manim.utils.iterables",
+    "manim.utils.parameter_parsing",
+    "manim.utils.space_ops",
+}
+
 
 def try_import():
     """-> (ok, failing_file, missing_name)"""
@@ -86,6 +116,10 @@ def main():
             subprocess.run([PY, "-c", "import manim"], cwd=FORK)
             return 1
         vmod = mod_of(victim)
+        if vmod in PROTECTED:
+            print(f"\n!! cascade reached PROTECTED {vmod} (needs missing {name})")
+            print("   stub it by hand; refusing to delete a render-hot module.")
+            return 3
         if chain and chain[-1][0] == vmod:
             # removing it did not clear the error -> this one needs a hand-written
             # stub, not deletion. Stop rather than spin.

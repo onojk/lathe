@@ -51,7 +51,6 @@ __all__ = ["ZoomedScene"]
 
 from typing import TYPE_CHECKING, Any
 
-from ..animation.transform import ApplyMethod
 from ..camera.camera import Camera
 from ..camera.moving_camera import MovingCamera
 from ..camera.multi_camera import MultiCamera
