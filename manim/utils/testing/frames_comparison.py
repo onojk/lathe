@@ -14,7 +14,7 @@ from manim import Scene
 from manim._config import tempconfig
 from manim._config.utils import ManimConfig
 from manim.renderer.cairo_renderer import CairoRenderer
-from manim.renderer.opengl_renderer import OpenGLRenderer
+from manim.mobject._metaclass import OpenGLRenderer
 from manim.typing import StrPath
 
 from ._frames_testers import _ControlDataWriter, _FramesTester

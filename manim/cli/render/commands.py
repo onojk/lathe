@@ -95,7 +95,7 @@ def render(**kwargs: Any) -> ClickArgs | dict[str, Any]:
     config.digest_args(click_args)
     file = Path(config.input_file)
     if config.renderer == RendererType.OPENGL:
-        from manim.renderer.opengl_renderer import OpenGLRenderer
+        from manim.mobject._metaclass import OpenGLRenderer
 
         try:
             renderer = OpenGLRenderer()

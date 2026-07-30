@@ -22,9 +22,9 @@ from PIL.Image import Image
 from manim import config
 from manim.constants import *
 from manim.mobject.mobject import Mobject
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
-from manim.mobject.opengl.opengl_mobject import OpenGLMobject
-from manim.mobject.opengl.opengl_vectorized_mobject import OpenGLVMobject
+from manim.mobject._metaclass import ConvertToOpenGL
+from manim.mobject._metaclass import OpenGLMobject
+from manim.mobject._metaclass import OpenGLVMobject
 from manim.utils.bezier import (
     bezier,
     bezier_remap,

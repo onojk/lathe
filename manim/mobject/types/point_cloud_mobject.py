@@ -9,8 +9,8 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
-from manim.mobject.opengl.opengl_point_cloud_mobject import OpenGLPMobject
+from manim.mobject._metaclass import ConvertToOpenGL
+from manim.mobject._metaclass import OpenGLPMobject
 
 from ...constants import *
 from ...mobject.mobject import Mobject

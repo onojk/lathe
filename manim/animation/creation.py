@@ -86,8 +86,8 @@ if TYPE_CHECKING:
     from manim.scene.scene import Scene
 
 from manim.constants import RIGHT, TAU
-from manim.mobject.opengl.opengl_surface import OpenGLSurface
-from manim.mobject.opengl.opengl_vectorized_mobject import OpenGLVMobject
+from manim.mobject._metaclass import OpenGLSurface
+from manim.mobject._metaclass import OpenGLVMobject
 from manim.utils.color import ManimColor
 
 from .. import config

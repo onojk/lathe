@@ -14,7 +14,7 @@ from ..utils.rate_functions import linear
 
 if TYPE_CHECKING:
     from ..mobject.mobject import Mobject
-    from ..mobject.opengl.opengl_mobject import OpenGLMobject
+    from manim.mobject._metaclass import OpenGLMobject
     from ..typing import Point3DLike, Vector3DLike
 
 

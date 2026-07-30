@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from manim.mobject.mobject import Mobject
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
+from manim.mobject._metaclass import ConvertToOpenGL
 from manim.utils.paths import straight_path
 
 if TYPE_CHECKING:

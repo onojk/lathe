@@ -54,8 +54,6 @@ from .mobject.geometry.shape_matchers import *
 from .mobject.geometry.tips import *
 from .mobject.logo import *
 from .mobject.mobject import *
-from .mobject.opengl.dot_cloud import *
-from .mobject.opengl.opengl_point_cloud_mobject import *
 from .mobject.svg.svg_mobject import *
 from .mobject.types.image_mobject import *
 from .mobject.types.point_cloud_mobject import *

@@ -18,7 +18,7 @@ from manim.constants import (
 from manim.mobject.geometry.line import Line
 from manim.mobject.geometry.polygram import RoundedRectangle
 from manim.mobject.mobject import Mobject
-from manim.mobject.opengl.opengl_mobject import OpenGLMobject
+from manim.mobject._metaclass import OpenGLMobject
 from manim.mobject.types.vectorized_mobject import VGroup
 from manim.utils.color import BLACK, PURE_YELLOW, RED, ParsableManimColor
 

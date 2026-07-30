@@ -22,7 +22,7 @@ import numpy as np
 
 from manim.constants import DEGREES, RIGHT
 from manim.mobject.mobject import Mobject
-from manim.opengl import OpenGLMobject
+from manim.mobject._metaclass import OpenGLMobject
 from manim.utils.space_ops import normalize
 
 if TYPE_CHECKING:

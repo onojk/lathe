@@ -39,7 +39,7 @@ from ..utils.paths import spiral_path
 
 if TYPE_CHECKING:
     from manim.mobject.geometry.line import Arrow
-    from manim.mobject.opengl.opengl_mobject import OpenGLMobject
+    from manim.mobject._metaclass import OpenGLMobject
     from manim.typing import Point3DLike, Vector3DLike
     from manim.utils.color import ParsableManimColor
 

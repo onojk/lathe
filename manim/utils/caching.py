@@ -9,7 +9,7 @@ from ..utils.hashing import get_hash_from_play_call
 __all__ = ["handle_caching_play"]
 
 if TYPE_CHECKING:
-    from manim.renderer.opengl_renderer import OpenGLRenderer
+    from manim.mobject._metaclass import OpenGLRenderer
     from manim.scene.scene import Scene
 
 

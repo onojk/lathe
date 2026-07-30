@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from manim.mobject.opengl.opengl_mobject import OpenGLMobject
+from manim.mobject._metaclass import OpenGLMobject
 
 from .. import config, logger
 from ..constants import RendererType
 from ..mobject import mobject
 from ..mobject.mobject import Group, Mobject
-from ..mobject.opengl import opengl_mobject
+from manim.mobject._metaclass import _metaclass_self as opengl_mobject
 from ..utils.rate_functions import linear, smooth
 
 __all__ = ["Animation", "Wait", "Add", "override_animation"]

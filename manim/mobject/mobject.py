@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from manim.data_structures import MethodWithArgs
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
+from manim.mobject._metaclass import ConvertToOpenGL
 
 from .. import config, logger
 from ..constants import *

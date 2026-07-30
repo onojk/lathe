@@ -52,7 +52,7 @@ if TYPE_CHECKING:
     from av.stream import Stream
 
     from manim.renderer.cairo_renderer import CairoRenderer
-    from manim.renderer.opengl_renderer import OpenGLRenderer
+    from manim.mobject._metaclass import OpenGLRenderer
     from manim.typing import PixelArray, StrPath
 
 

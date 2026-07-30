@@ -10,7 +10,6 @@ from typing import Any
 
 from manim import config, logger, tempconfig
 from manim.__main__ import main
-from manim.renderer.shader import shader_program_cache
 
 from ..constants import RendererType
 
@@ -133,7 +132,7 @@ else:
 
                 renderer = None
                 if config.renderer == RendererType.OPENGL:
-                    from manim.renderer.opengl_renderer import OpenGLRenderer
+                    from manim.mobject._metaclass import OpenGLRenderer
 
                     renderer = OpenGLRenderer()
 

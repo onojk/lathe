@@ -23,7 +23,7 @@ from typing import Any
 
 import numpy as np
 
-from manim.mobject.opengl.opengl_mobject import OpenGLMobject
+from manim.mobject._metaclass import OpenGLMobject
 
 from ..animation.transform import Transform
 from ..constants import ORIGIN
