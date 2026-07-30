@@ -5,7 +5,6 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from manim.utils.hashing import get_hash_from_play_call
 
 from .. import config, logger
 from ..camera.camera import Camera
@@ -79,24 +78,14 @@ class CairoRenderer:
             hash_current_animation = None
             self.time += scene.duration
         else:
-            if config["disable_caching"]:
-                logger.info("Caching disabled.")
-                hash_current_animation = f"uncached_{self.num_plays:05}"
-            else:
-                assert scene.animations is not None
-                hash_current_animation = get_hash_from_play_call(
-                    scene,
-                    self.camera,
-                    scene.animations,
-                    scene.mobjects,
-                )
-                if self.file_writer.is_already_cached(hash_current_animation):
-                    logger.info(
-                        f"Animation {self.num_plays} : Using cached data (hash : %(hash_current_animation)s)",
-                        {"hash_current_animation": hash_current_animation},
-                    )
-                    self.skip_animations = True
-                    self.time += scene.duration
+            # STUB (phase 2, caching cut). Upstream hashed the scene, camera,
+            # animation list and every mobject to decide whether a partial movie
+            # file could be reused. The `disable_caching` path already existed and
+            # just numbers the segment instead; that path is now the only one.
+            # An engine whose scenes are one long wait() with updaters underneath
+            # never gets a cache hit anyway — the hash covers state that changes
+            # every frame — so this only ever cost time.
+            hash_current_animation = f"uncached_{self.num_plays:05}"
         # adding None as a partial movie file will make file_writer ignore the latter.
         self.file_writer.add_partial_movie_file(hash_current_animation)
         self.animations_hashes.append(hash_current_animation)
