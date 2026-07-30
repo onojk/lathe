@@ -13,10 +13,8 @@ from _pytest.fixtures import FixtureRequest
 from manim import Scene
 from manim._config import tempconfig
 from manim._config.utils import ManimConfig
-from manim.camera.three_d_camera import ThreeDCamera
 from manim.renderer.cairo_renderer import CairoRenderer
 from manim.renderer.opengl_renderer import OpenGLRenderer
-from manim.scene.three_d_scene import ThreeDScene
 from manim.typing import StrPath
 
 from ._frames_testers import _ControlDataWriter, _FramesTester

@@ -25,9 +25,6 @@ from manim.mobject.mobject import Mobject
 from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
 from manim.mobject.opengl.opengl_mobject import OpenGLMobject
 from manim.mobject.opengl.opengl_vectorized_mobject import OpenGLVMobject
-from manim.mobject.three_d.three_d_utils import (
-    get_3d_vmob_gradient_start_and_end_points,
-)
 from manim.utils.bezier import (
     bezier,
     bezier_remap,
@@ -735,16 +732,19 @@ class VMobject(Mobject):
         return self.sheen_factor
 
     def get_gradient_start_and_end_points(self) -> tuple[Point3D, Point3D]:
-        if self.shade_in_3d:
-            return get_3d_vmob_gradient_start_and_end_points(self)
-        else:
-            direction = self.get_sheen_direction()
-            c = self.get_center()
-            bases = np.array(
-                [self.get_edge_center(vect) - c for vect in [RIGHT, UP, OUT]],
-            ).transpose()
-            offset = np.dot(bases, direction)
-            return (c - offset, c + offset)
+        # STUB (phase 2, three_d cut). The `if self.shade_in_3d` branch used to
+        # call manim.mobject.three_d.three_d_utils — the only runtime edge from
+        # core VMobject into the 3D subsystem, and the single thing standing
+        # between this fork and deleting three_d wholesale. Nothing sets
+        # shade_in_3d without a ThreeDScene, so in a flat engine the branch is
+        # dead: the 2D sheen path becomes unconditional.
+        direction = self.get_sheen_direction()
+        c = self.get_center()
+        bases = np.array(
+            [self.get_edge_center(vect) - c for vect in [RIGHT, UP, OUT]],
+        ).transpose()
+        offset = np.dot(bases, direction)
+        return (c - offset, c + offset)
 
     def color_using_background_image(self, background_image: Image | str) -> Self:
         self.background_image: Image | str = background_image

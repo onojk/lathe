@@ -86,11 +86,17 @@ def main():
             subprocess.run([PY, "-c", "import manim"], cwd=FORK)
             return 1
         vmod = mod_of(victim)
+        if chain and chain[-1][0] == vmod:
+            # removing it did not clear the error -> this one needs a hand-written
+            # stub, not deletion. Stop rather than spin.
+            print(f"\n!! {vmod} did not resolve by deletion — needs manual surgery")
+            subprocess.run([PY, "-c", "import manim"], cwd=FORK)
+            return 2
         chain.append((vmod, name))
         print(f"  {vmod:<48} needs missing {name}")
         if dry:
             return 0
-        subprocess.run(["git", "rm", "-rq", os.path.relpath(victim, FORK)], cwd=FORK)
+        subprocess.run(["git", "rm", "-rqf", os.path.relpath(victim, FORK)], cwd=FORK)
         prune_refs(vmod)
     else:
         print("!! did not converge in 200 steps")

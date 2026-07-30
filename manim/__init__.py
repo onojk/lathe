@@ -44,7 +44,6 @@ from .camera.camera import *
 from .camera.mapping_camera import *
 from .camera.moving_camera import *
 from .camera.multi_camera import *
-from .camera.three_d_camera import *
 from .constants import *
 from .mobject.frame import *
 from .mobject.geometry.arc import *
@@ -58,9 +57,6 @@ from .mobject.mobject import *
 from .mobject.opengl.dot_cloud import *
 from .mobject.opengl.opengl_point_cloud_mobject import *
 from .mobject.svg.svg_mobject import *
-from .mobject.three_d.polyhedra import *
-from .mobject.three_d.three_d_utils import *
-from .mobject.three_d.three_dimensions import *
 from .mobject.types.image_mobject import *
 from .mobject.types.point_cloud_mobject import *
 from .mobject.types.vectorized_mobject import *
@@ -71,7 +67,6 @@ from .scene.moving_camera_scene import *
 from .scene.scene import *
 from .scene.scene_file_writer import *
 from .scene.section import *
-from .scene.three_d_scene import *
 from .scene.zoomed_scene import *
 from .utils import color, rate_functions, unit
 from .utils.bezier import *
