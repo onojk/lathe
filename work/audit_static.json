@@ -1,0 +1,26 @@
+{
+ "names": {
+  "DOWN": "manim.constants",
+  "Dot": "manim.mobject.geometry.arc",
+  "Line": "manim.mobject.geometry.line",
+  "ORIGIN": "manim.constants",
+  "RIGHT": "manim.constants",
+  "Rectangle": "manim.mobject.geometry.polygram",
+  "Scene": "manim.scene.scene",
+  "TAU": "manim.constants",
+  "TracedPath": "manim.animation.changing",
+  "VGroup": "manim.mobject.types.vectorized_mobject",
+  "config": "manim._config.utils",
+  "np": "numpy"
+ },
+ "modules": [
+  "manim._config.utils",
+  "manim.animation.changing",
+  "manim.constants",
+  "manim.mobject.geometry.arc",
+  "manim.mobject.geometry.line",
+  "manim.mobject.geometry.polygram",
+  "manim.mobject.types.vectorized_mobject",
+  "manim.scene.scene"
+ ]
+}
