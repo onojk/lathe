@@ -44,7 +44,6 @@ from ..utils.file_ops import (
     modify_atime,
     write_to_movie,
 )
-from ..utils.sounds import get_full_sound_file_path
 from .section import DefaultSectionType, Section
 
 if TYPE_CHECKING:
