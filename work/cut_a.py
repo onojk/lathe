@@ -41,6 +41,20 @@ class WanderBurn(pieces.Wander):
     feedback_hue = -0.0035
 
 
+class WanderTunnel(pieces.Wander):
+    # WanderBurn with the sign of (scale - 1) flipped, and nothing else changed.
+    # Scaling up crops the centre of the buffer back out instead of extending it,
+    # so no pixel is ever invented at the border and the pad question does not
+    # arise at all. It reads differently too: the lattice tunnels inward toward
+    # the viewer rather than shrinking away from them. Which one is the default
+    # is an eyes decision, not a metric — both are rendered so they can be
+    # compared at the same frame indices.
+    clear_each_frame = False
+    feedback_decay = 0.90
+    feedback_scale = 1.0015
+    feedback_hue = -0.0035
+
+
 class CrankTowerPure(pieces.CrankTower):
     # decay = 1.0: nothing is ever forgotten. Pure accumulation, no wipe at all.
     clear_each_frame = False
