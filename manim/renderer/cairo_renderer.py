@@ -8,6 +8,7 @@ import numpy as np
 
 from .. import config, logger
 from ..camera.camera import Camera
+from ..camera.feedback import FeedbackParams, apply_feedback
 from ..mobject.mobject import Mobject, _AnimationBuilder
 from ..scene.scene_file_writer import SceneFileWriter
 from ..utils.exceptions import EndSceneEarlyException
@@ -53,6 +54,9 @@ class CairoRenderer:
         self.num_plays = 0
         self.time = 0.0
         self.static_image: PixelArray | None = None
+        # CUT A: previous composited frame, and the scene's feedback settings.
+        self._feedback_buf: PixelArray | None = None
+        self.feedback = FeedbackParams()
 
     def init_scene(self, scene: Scene) -> None:
         self.file_writer: Any = self._file_writer_class(
@@ -141,8 +145,19 @@ class CairoRenderer:
                 scene.mobjects,
                 scene.foreground_mobjects,
             )
+        # CUT A. Stock manim has exactly two grounds for a frame: the cached
+        # static image, or a wipe to the background colour. A third is added
+        # here — last frame, decayed/scaled/hue-rotated — and it takes priority
+        # over the wipe whenever the scene asks for it.
+        self.feedback = FeedbackParams.from_scene(scene)
         if self.static_image is not None:
             self.camera.set_frame_to_background(self.static_image)
+        elif self.feedback.enabled and self._feedback_buf is not None:
+            self.camera.set_frame_to_background(
+                apply_feedback(
+                    self._feedback_buf, self.camera.background, self.feedback
+                )
+            )
         else:
             self.camera.reset()
 
@@ -156,7 +171,13 @@ class CairoRenderer:
         moving_mobjects: Iterable[Mobject] | None = None,
     ) -> None:
         self.update_frame(scene, moving_mobjects)
-        self.add_frame(self.get_frame())
+        frame = self.get_frame()
+        # Retain the composited result, not the mobject layer, so trails feed on
+        # trails. This is the fork's only piece of deliberate inter-frame state,
+        # and cut B has to reconstruct it at every chunk boundary.
+        if self.feedback.enabled:
+            self._feedback_buf = frame
+        self.add_frame(frame)
 
     def get_frame(self) -> PixelArray:
         """Gets the current frame as NumPy array.
@@ -228,6 +249,13 @@ class CairoRenderer:
         """
         self.static_image = None
         if not static_mobjects:
+            return None
+        # CUT A. The static-image optimisation bakes the non-moving mobjects into
+        # a fixed ground and reuses it every frame. That is exactly the slot the
+        # feedback buffer needs, and the two cannot both own it: baking would
+        # freeze the trails at frame 0. Feedback wins, and the static mobjects
+        # get redrawn each frame like everything else.
+        if FeedbackParams.from_scene(scene).enabled:
             return None
         self.update_frame(scene, mobjects=static_mobjects)
         self.static_image = self.get_frame()
