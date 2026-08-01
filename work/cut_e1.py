@@ -84,20 +84,26 @@ class _Rosette(Scene):
 
     DISORDER = 0.0
     MODE = "fixed"
+    # CUT F1. NFOLD lets one class serve N=8/16/32; SLACK denominates the dial in
+    # the wedge instead of in a full turn.
+    NFOLD = N_FOLD
+    SLACK = None
 
     def construct(self):
         from manim.mobject.integrated_phase import IntegratedPhase
         from manim.mobject.kaleidoscope import Kaleidoscope, fold
 
         f = _features()
-        wedge = np.pi / N_FOLD
+        wedge = np.pi / self.NFOLD
         marks = _motif(wedge)
 
-        kal = Kaleidoscope(
-            N_FOLD,
-            disorder=self.DISORDER,
-            disorder_mode=self.MODE,
-            disorder_seed=DISORDER_SEED,
+        kal = (
+            Kaleidoscope(self.NFOLD, slack=self.SLACK, disorder_mode=self.MODE,
+                         disorder_seed=DISORDER_SEED)
+            if self.SLACK is not None
+            else Kaleidoscope(self.NFOLD, disorder=self.DISORDER,
+                              disorder_mode=self.MODE,
+                              disorder_seed=DISORDER_SEED)
         )
         kal.set_stroke(color=MARK, width=1.8, opacity=0.9)
         self.add(kal)

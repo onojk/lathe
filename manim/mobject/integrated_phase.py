@@ -68,6 +68,32 @@ class Disorder:
     population over 1% of a turn (3.6°, Molnar's figure), and ``disorder = 1.0``
     spreads it over a full turn, which is the same as having no law at all.
 
+    Two denominators — ``disorder`` and ``slack`` (CUT F1)
+    ------------------------------------------------------
+    ``disorder`` is a fraction of a **full turn**, and that is an absolute
+    quantity: it means the same angle whatever the scene is doing. Cut E1 showed
+    what that costs. A 16-fold rosette's law lives at the scale of its *wedge*,
+    ``pi/16``, which is 1/32 of a turn — so a setting that is invisible on a field
+    of arms is glaring on a rosette, and the two ladders are not comparable.
+
+    ``slack`` is the same dial denominated in the law's **own angular period**,
+    which the scene declares via ``period``::
+
+        deviation_i = period * slack * rank_i
+
+    A scene says "deviate by 0.20 of my own period" and that means the same
+    *relative* thing whatever the period is. ``slack = 1.0`` spreads the
+    population over one full period, i.e. exactly enough to destroy the law.
+
+    The two are deliberately different words, not one word with a flag, because
+    they are different quantities and a reader must never have to guess which is
+    meant. Give exactly one of them. They convert as
+    ``disorder * TAU == slack * period``.
+
+    The period is *declared*, not inferred — this class has no way to know what
+    law a scene thinks it is obeying. A `Line` field's period is ``pi`` (180°
+    symmetry); a 2N-image rosette's period is its wedge ``pi/N``.
+
     Two shapes, and they are different pieces:
 
     ``FIXED``
@@ -94,17 +120,45 @@ class Disorder:
     FIXED = "fixed"
     WANDER = "wander"
 
-    __slots__ = ("_n", "_disorder", "_mode", "_amp", "_wphase", "_wrate", "_prev")
+    __slots__ = (
+        "_n", "_disorder", "_mode", "_amp", "_wphase", "_wrate", "_prev",
+        "_slack", "_period",
+    )
 
     def __init__(
         self,
         n: int,
-        disorder: float = 0.0,
+        disorder: float | None = None,
         mode: str = FIXED,
         seed: int = 0,
         wander_frames: float = 90.0,
         wander_spread: float = 0.6,
+        slack: float | None = None,
+        period: float | None = None,
     ):
+        # CUT F1. Exactly one denominator, and the period must be declared with
+        # the slack — a slack without a period is a number with no units, which
+        # is the confusion this parameter exists to remove.
+        if slack is not None:
+            if disorder is not None:
+                raise ValueError(
+                    "give either disorder (fraction of a full turn) or slack "
+                    "(fraction of the law's own period), not both"
+                )
+            if period is None or period <= 0:
+                raise ValueError("slack requires a positive period")
+            if not 0.0 <= slack <= 1.0:
+                raise ValueError("slack must be in [0, 1]")
+            self._slack = float(slack)
+            self._period = float(period)
+            disorder = self._slack * self._period / TAU
+        else:
+            if period is not None:
+                raise ValueError("period is only meaningful together with slack")
+            disorder = 0.0 if disorder is None else disorder
+            self._slack = None
+            self._period = None
+
         if not 0.0 <= disorder <= 1.0:
             raise ValueError("disorder must be in [0, 1]")
         if mode not in (self.FIXED, self.WANDER):
@@ -172,7 +226,27 @@ class Disorder:
     # -- inspection ------------------------------------------------------
     @property
     def disorder(self) -> float:
+        """The dial as a fraction of a full turn — always defined, whichever
+        denominator was used to build it."""
         return self._disorder
+
+    @property
+    def slack(self) -> float | None:
+        """The dial as a fraction of the law's own period, or ``None`` if this
+        Disorder was built turn-denominated and never declared a period."""
+        return self._slack
+
+    @property
+    def period(self) -> float | None:
+        """The law's angular period, as declared by the scene."""
+        return self._period
+
+    def periods(self) -> np.ndarray:
+        """Per-object deviation as a fraction of the declared period — the
+        units the CUT F1 threshold table is written in."""
+        if self._period is None:
+            raise ValueError("no period was declared; use turns() instead")
+        return self._amp / self._period
 
     @property
     def mode(self) -> str:
@@ -196,6 +270,12 @@ class Disorder:
     def __repr__(self) -> str:
         if not self._n:
             return "Disorder(empty)"
+        if self._slack is not None:
+            return (
+                f"Disorder(n={self._n}, slack={self._slack}, "
+                f"period={self._period:.6f}, mode={self._mode!r}, "
+                f"max {self.periods().max():.4f} periods)"
+            )
         return (
             f"Disorder(n={self._n}, disorder={self._disorder}, mode={self._mode!r}, "
             f"max {self.turns().max():.4f} turns)"

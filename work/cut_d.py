@@ -54,6 +54,11 @@ class _DisorderField(Scene):
 
     DISORDER = 0.0
     MODE = "fixed"
+    # CUT F1. If SLACK is set it replaces DISORDER and is denominated in PERIOD.
+    # The arm field's law is "every arm points the same way"; a Line has 180
+    # degree symmetry, so its period is pi. Declared here, not inferred.
+    SLACK = None
+    PERIOD = np.pi
 
     def construct(self):
         from manim.mobject.integrated_phase import Disorder, IntegratedPhase
@@ -74,7 +79,12 @@ class _DisorderField(Scene):
         ])
         self.add(arms)
 
-        dis = Disorder(N, self.DISORDER, mode=self.MODE, seed=DISORDER_SEED)
+        dis = (
+            Disorder(N, slack=self.SLACK, period=self.PERIOD,
+                     mode=self.MODE, seed=DISORDER_SEED)
+            if self.SLACK is not None
+            else Disorder(N, self.DISORDER, mode=self.MODE, seed=DISORDER_SEED)
+        )
         ph = IntegratedPhase(N, rate=rate, disorder=dis)
 
         # The lawful phase, carried alongside so the deviation can be coloured.

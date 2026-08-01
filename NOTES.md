@@ -816,6 +816,121 @@ Stills at `baseline/cutE3_*.png`.
 
 ---
 
+## Phase 10 — cut F: re-denominating the dial, and a bigger mismatch
+
+### F1 — `slack`, and the 20-26% rule tested on four laws
+
+Cut E1's result was a units result. `disorder` is a fraction of a **full turn**,
+an absolute quantity; a rosette's law lives at the scale of its **wedge**. So the
+same setting is 2N times harsher on a rosette, and the two ladders were never
+comparable.
+
+`Disorder` now takes a second denominator. They are deliberately **different
+words**, not one word with a flag, because a reader must never have to guess
+which is meant:
+
+| parameter | denominated in | meaning |
+|---|---|---|
+| `disorder` | a full turn | absolute — the same angle whatever the scene is |
+| `slack` + `period` | the law's own period | relative — "deviate by 0.20 of my own period" |
+
+They convert as `disorder * TAU == slack * period`, and giving both, or `slack`
+without `period`, or `period` without `slack`, all raise. The period is
+**declared by the scene**, never inferred — the class has no way to know what law
+a scene thinks it is obeying. (`Kaleidoscope` is the one exception, and it is not
+an assumption: for a 2N-image rosette the wedge *is* the law's period by
+construction.)
+
+The turn-denominated form is untouched; every cut D and E1 scene still renders
+and still verifies.
+
+#### The test
+
+Four laws, periods spanning 32x, the *same* six-rung slack ladder on all four so
+they are comparable rung for rung. 28 scenes, one seed.
+
+| law | period | breaks at (slack) |
+|---|---:|---:|
+| arm field — 144 arms one way (`Line`, 180° symmetry) | 180° | **0.20 – 0.25** |
+| rosette N=8 — 16 images | 22.5° | **~0.20** |
+| rosette N=16 — 32 images | 11.25° | **~0.15** |
+| rosette N=32 — 64 images | 5.625° | **0.15 – 0.20** |
+
+Read from the stills, with the rosettes unrolled to polar (angle across, radius
+down) so image-to-image spacing is directly comparable across N — at N=8 a period
+is 22.5° and at N=32 it is 5.625°, so a fair comparison cannot be made at a fixed
+zoom.
+
+The two historical numbers convert into the same band:
+cut D's arm field, 0.13 turn ÷ 0.5 turn period = **0.26 slack**; cut E1's N=16
+rosette, 0.006 turn ÷ 0.03125 turn period = **0.19 slack**.
+
+#### The rule holds — with a stated limit on the claim
+
+**All four laws stop being legible between 0.15 and 0.25 of their own period**,
+across periods from 5.625° to 180°. In turn-denominated units those same four
+thresholds span 0.0026 to 0.125 — a factor of 48 — so the period denominator is
+doing real work and is not a rescaling that flatters itself.
+
+What must not be claimed: the ladder has 0.05 resolution and the readings are eye
+judgements, so **0.15 and 0.20 are not distinguishable here**. The finding is "all
+four fall in 0.15–0.25", not "all four are 0.20".
+
+There is a *hint* that coarser laws tolerate slightly more — the arm field at
+0.20–0.25 against N=16 at 0.15 — but that is one rung, inside the resolution, and
+should not be reported as a trend. A ladder at 0.02 steps between 0.10 and 0.30
+would settle it; that is the next experiment, not a conclusion from this one.
+
+### F2 — M=7 and M=6, against E1 alone
+
+Beat arithmetic, geometry period 11.25°:
+
+| buffer | wedge | ratio | envelope closes |
+|---|---:|---:|---:|
+| M=10 | 18.000° | 8/5 | 90° (4-fold) |
+| M=7 | 25.714° | 16/7 | **180° (2-fold)** |
+| M=6 | 30.000° | 8/3 | 90° (4-fold) |
+
+**M=7 gives the most legible beat**, as predicted — a 2-fold envelope reads as a
+slow asymmetry across the whole figure rather than as jitter. M=6 shares M=10's
+4-fold envelope and reads much like it despite the far larger wedge, which
+suggests it is the *envelope period*, not the size of the mismatch, that governs
+whether a beat reads as structure.
+
+All new scenes chunk-exact: `Plain16`, `Beat167`, `Beat166`, `Beat167Crisp` —
+**VERIFIED 90/90** over 3 chunks.
+
+#### The crispness question — and the answer is that it was a false trade
+
+Comparing each variant against `Plain16` (E1 alone, no fold, no feedback) makes
+the cost obvious: E1 alone is line drawing — thin strokes, visible mirror pairing
+at the seams, distinct rim arcs. All three beat variants are mass and glow.
+
+But the cause is **not the fold**. It is the *accumulation*. At `decay = 0.96` the
+buffer holds ~150 frames and that mass buries the strokes. `Beat167Crisp` is the
+same beat at `decay = 0.85`: the cross-strokes and rim arcs survive inside the
+petals **and the beat is still there**.
+
+So the trade-off in the earlier E3 renders was never necessary — it conflated two
+independent choices, fold and memory length. It is still not free: the fold's
+resampling softens things, and `Beat167Crisp` remains softer than `Plain16`. But
+the honest statement is that **most of what E3 appeared to cost was the decay
+constant, not the kaleidoscope**.
+
+Films at `work/pairs/` (gitignored — regenerate with `cut_f2.py`):
+`pair_Plain16_vs_Beat167.mp4`, `..._Beat166.mp4`, `..._Beat1610.mp4`,
+`..._Beat167Crisp.mp4`. Stills at `baseline/cutF1_*.png`, `baseline/cutF2_*.png`.
+
+### Provenance
+
+Corrected in `manim/mobject/kaleidoscope.py`: **there is no `mirror.py`** anywhere
+on this machine. The source is `superanimator/choreograph.py` (`wedge = pi/mirror`,
+`copies = 2*mirror`) and `superanimator/render.py` (`tri()`, `affine()`), now named
+function by function. If a `mirror.py` turns up later and disagrees, the module
+needs re-checking against it.
+
+---
+
 ## Still open
 
 - **`WanderBurn` vs `WanderTunnel`** — which scale direction is the default. Both

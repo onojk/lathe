@@ -1,9 +1,17 @@
 """CUT E1 — kaleidoscopic mirroring, geometry fold.
 
-Ported from superanimator's ``--mirror`` path (``choreograph.py`` /
-``render.py``), which is where this geometry is already correct. There is no
-``mirror.py`` on this machine; the rulings below are lifted from those two files
-and are the reason this is a port rather than a rewrite.
+Ported from superanimator's ``--mirror`` path, which is where this geometry is
+already correct. **There is no ``mirror.py``** — anywhere on this machine. The
+source of truth is:
+
+* ``superanimator/choreograph.py`` — ``wedge = pi/mirror``, ``copies = 2*mirror``,
+  and the wedge-area coverage arithmetic.
+* ``superanimator/render.py`` — ``tri()`` (the fold into ``[0, wedge]``) and
+  ``affine()`` (reflect-then-rotate-then-translate, flip inside the linear part).
+
+The rulings below are lifted from those two files, which is why this is a port
+rather than a rewrite. If a ``mirror.py`` turns up later and disagrees, this
+module needs re-checking against it.
 
 The construction
 ----------------
@@ -137,10 +145,11 @@ class Kaleidoscope(VMobject):
         self,
         n_fold: int = 6,
         centre: np.ndarray | None = None,
-        disorder: float = 0.0,
+        disorder: float | None = None,
         disorder_mode: str = Disorder.FIXED,
         disorder_seed: int = 0,
         wander_frames: float = 90.0,
+        slack: float | None = None,
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -156,12 +165,28 @@ class Kaleidoscope(VMobject):
         # — the only thing that moves them is the authored deviation, which is
         # exactly the claim cut D is making. In "fixed" mode advance() is a no-op
         # and the offset is constant; in "wander" mode it breathes.
-        self._dis = Disorder(
-            n_images,
-            disorder,
-            mode=disorder_mode,
-            seed=disorder_seed,
-            wander_frames=wander_frames,
+        # CUT F1. A rosette's law is "these 2N images are the same image", and the
+        # scale that law lives at is the wedge — so for this construction the
+        # period is not an assumption, it is the definition. `slack=0.2` therefore
+        # means the same relative thing at N=8 and N=32, where `disorder=0.2`
+        # would not.
+        self._dis = (
+            Disorder(
+                n_images,
+                slack=slack,
+                period=self.wedge,
+                mode=disorder_mode,
+                seed=disorder_seed,
+                wander_frames=wander_frames,
+            )
+            if slack is not None
+            else Disorder(
+                n_images,
+                disorder=0.0 if disorder is None else disorder,
+                mode=disorder_mode,
+                seed=disorder_seed,
+                wander_frames=wander_frames,
+            )
         )
         self._phase = IntegratedPhase(n_images, rate=0.0, disorder=self._dis)
 
