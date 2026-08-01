@@ -118,20 +118,34 @@ def hue_rotation_matrix(turns: float) -> np.ndarray:
     )
 
 
-def _scale_about_centre(rgb: np.ndarray, scale: float) -> np.ndarray:
+def _scale_about_centre(
+    rgb: np.ndarray, scale: float, pad_rgb: np.ndarray
+) -> np.ndarray:
     """Zoom about the frame centre, keeping the frame size. Uses PIL bilinear so
-    the result is identical on every machine for a given input."""
+    the result is identical on every machine for a given input.
+
+    Scaling up crops the centre back out, so every output pixel came from the
+    buffer and nothing has to be invented. Scaling down cannot do that — it
+    leaves a border with no history behind it, and that border has to be filled
+    with the *ground colour*, not with black. Filling it with black rings the
+    frame in something that is not the background and then decays that ring
+    toward the background over the following frames, which reads as a dark
+    vignette creeping inward. ``pad_rgb`` is the camera's own background plane,
+    so the border is indistinguishable from a region the trail has finished
+    leaving. Taking the whole plane rather than one colour means a non-uniform
+    background (a gradient, an image) pads correctly too.
+    """
     if abs(scale - 1.0) < 1e-9:
         return rgb
     h, w = rgb.shape[:2]
     nh, nw = max(1, int(round(h * scale))), max(1, int(round(w * scale)))
     img = Image.fromarray(rgb).resize((nw, nh), Image.BILINEAR)
     out = np.asarray(img, dtype=np.uint8)
-    if scale > 1.0:  # crop the centre back out
+    if scale > 1.0:  # crop the centre back out — no invented pixels
         y0, x0 = (nh - h) // 2, (nw - w) // 2
         return out[y0 : y0 + h, x0 : x0 + w]
-    # scale < 1: paste the shrunken frame into the centre of a black field
-    pad = np.zeros((h, w, rgb.shape[2]), dtype=np.uint8)
+    # scale < 1: paste the shrunken frame into the centre of a field of ground
+    pad = np.ascontiguousarray(pad_rgb[..., : rgb.shape[2]]).astype(np.uint8)
     y0, x0 = (h - nh) // 2, (w - nw) // 2
     pad[y0 : y0 + nh, x0 : x0 + nw] = out
     return pad
@@ -149,7 +163,7 @@ def apply_feedback(
     out = prev.copy()
     rgb = out[..., :3]
 
-    rgb = _scale_about_centre(rgb, params.scale)
+    rgb = _scale_about_centre(rgb, params.scale, background[..., :3])
 
     if abs(params.hue) > 1e-12:
         m = hue_rotation_matrix(params.hue)
