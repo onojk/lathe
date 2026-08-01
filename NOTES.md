@@ -431,6 +431,132 @@ Cuts A, B and C add capability without touching what stock renders. The feedback
 path only engages when a scene sets `clear_each_frame = False`, the chunked driver
 is opt-in, and `IntegratedPhase` is a new module nothing existing imports.
 
+## Phase 6 — cut D: the disorder dial
+
+`Disorder` in `manim/mobject/integrated_phase.py`, demos `work/cut_d.py`.
+
+Vera Molnar's 1% disorder: author the rule, then author a small deliberate
+deviation from it, and the deviation is the content. Not noise on top of order — a
+**second authored quantity** that happens to be small. `Wander` already did this
+with one object; cut D makes it a dial any object can carry.
+
+### The dial
+
+One scalar in `[0, 1]`. Per-object magnitude is the dial times a seeded per-object
+**rank**, exactly the way rates already work:
+
+```
+deviation_i = TAU * disorder * rank_i        rank_i ~ U[0, 1)
+```
+
+so the dial reads as a fraction of a turn: `0.01` spreads the population over 1% of
+a turn (**3.60° at the worst object** — Molnar's figure, checked), and `1.0`
+spreads it over a full turn, which is the same as having no law at all.
+
+Rank is drawn once from its own seed and **held fixed across the whole ladder**, so
+turning the dial up moves the same objects further along deviations they already
+had rather than reshuffling who is odd. Verified: every object's amplitude scales
+by exactly 20× going from `0.01` to `0.20`. That is what makes a ladder of renders
+comparable frame for frame.
+
+### Both shapes stay inside cut C's rules
+
+| shape | what it is | how it enters the phase |
+|---|---|---|
+| `FIXED` | a **flawed lattice** — each object permanently a little off | baked into the accumulator once, at construction |
+| `WANDER` | a **breathing lattice** — each object drifts around its lawful phase | a per-frame **increment**, added like any rate |
+
+`WANDER` contributes the *exact difference* of its slow oscillation across the
+frame, not a `cos` derivative. Differencing telescopes back to `amp·sin(wphase)`
+exactly, so the deviation stays bounded by its amplitude however long the render
+runs; a derivative would accumulate its own error and the "small" deviation would
+slowly stop being small. Measured over 3000 frames: max deviation `0.253822`
+against an amplitude bound of `0.253822` — bounded to the last digit.
+
+The disorder increment is deliberately **not** multiplied by the signal `scale`.
+The deviation is authored independently of the signal, so stopping the field does
+not stop it breathing. That is the difference between a second authored quantity
+and a modulation of the first — checked: `scale=0` holds the law and not the
+wander.
+
+Nothing is ever assigned. A disordered object is still never *placed*; it
+integrates from somewhere slightly else.
+
+### Seeded, and it survives `--verify`
+
+This was the condition — an authored deviation must be reproducible or it is
+noise. Cut B's frame-by-frame md5 comparison, 120 frames over 4 chunks:
+
+```
+D000  D001  D020  W001  W020  D001Trail  W001Trail    VERIFIED 120/120 each
+```
+
+**7 of 7, including both trail scenes.** The disorder rides through the chunked
+renderer without a special case.
+
+### Where the law stops being legible
+
+The demo field's law is deliberately the most legible one available: **every arm
+points the same way**, one rate and one modulation shared by all 144 arms, so at
+`disorder = 0` the field is a single arrow repeated and the rule is readable from
+any one frame.
+
+Reading the ladder at frame 120 (`baseline/cutD_D0*_f120.png`):
+
+| disorder | max deviation | reading |
+|---|---:|---|
+| 0.00 | 0° | one arrow repeated |
+| 0.01 | 3.6° | reads as uniform; the deviation shows as colour, not angle |
+| 0.02 | 7.2° | still uniform at a glance |
+| 0.05 | 18° | angles visibly vary, shared direction unmistakable |
+| 0.10 | 36° | variation obvious, shared direction still readable |
+| **0.13** | **47°** | **ambiguous — the field starts reading as a mix** |
+| 0.16 | 58° | a bias is detectable but the law is essentially gone |
+| 0.20 | 72° | no shared direction; reads as random orientation |
+
+**The threshold is ~0.13, and the law is gone by 0.16.** The last setting where a
+viewer can still see there *is* a rule is 0.10.
+
+There is a plausible geometric reason and I'd hold it loosely: a `Line` has 180°
+symmetry, so orientation becomes uniform once the deviation range approaches 90°
+(`disorder = 0.25`). Illegibility arriving at roughly half of that is consistent
+with the law dying when the spread reaches about half the symmetry period. Whether
+that generalises to marks with different symmetry is untested.
+
+### The pairing: 1% written into a trail
+
+`D001Trail` and `W001Trail` are the 1% ladder rung with cut A feedback on. A
+permanent 1% error is exactly the thing a single frame cannot show, and this is
+what the trail does with it: **each arm becomes a dial face**, a swept fan of its
+own history, and the deviation appears as the *angular position of the bright wedge
+within each fan*.
+
+The two shapes separate clearly under a trail, and not in the way the still ladder
+suggests:
+
+- **`FIXED` reads better with a trail.** Because the error is permanent, an arm
+  that is always 3° early is 3° early for all six seconds, so its whole fan is
+  shifted and each cell carries a distinct, persistent signature. At frame 179 the
+  field is a lattice of differently-oriented gold wedges — the flaw has become a
+  property of the object, legible at a glance.
+- **`WANDER` mostly cancels under a trail.** A wandering arm is correct on
+  average, so its smear closes back on itself and the fan fills evenly. At frame
+  179 the right-hand field is noticeably more homogeneous — fewer distinct wedges,
+  more uniform teal.
+
+So the two are not interchangeable settings of one effect, they are different
+pieces, and the trail is what tells them apart:
+
+> **`FIXED` is for a still or a trail — the deviation is a signature.
+> `WANDER` is for motion — the deviation is a liveliness you feel rather than a
+> mark you read.** Rendering `WANDER` over feedback largely throws away what makes
+> it worth having.
+
+That is an eyes judgement from these stills, offered as a reading rather than a
+measurement. The stills are at `baseline/cutD_*.png`, frames 0/60/120/179.
+
+---
+
 ## Still open
 
 - **`WanderBurn` vs `WanderTunnel`** — which scale direction is the default. Both

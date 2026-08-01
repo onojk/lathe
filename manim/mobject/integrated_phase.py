@@ -39,9 +39,167 @@ from __future__ import annotations
 
 import numpy as np
 
-__all__ = ["IntegratedPhase"]
+__all__ = ["Disorder", "IntegratedPhase"]
 
 TAU = 2.0 * np.pi
+
+
+class Disorder:
+    """CUT D — the authored deviation. Vera Molnar's 1% disorder, as a dial.
+
+    The point is not noise. Noise is what you get when you fail to author
+    something; this is a *second authored quantity* that happens to be small.
+    ``Wander`` already does it with one object — everything hops on a lattice and
+    one thing never lands on a site — and the deviation is what the piece is
+    about. Cut D lets any object carry it.
+
+    One scalar, ``disorder``, in ``[0, 1]``. Per-object magnitude comes from that
+    dial times a seeded per-object **rank**, exactly the way per-object rates
+    already work. Rank is drawn once from ``seed``, so the *same* objects deviate
+    the same way at every setting of the dial — turning it up moves them further
+    along the deviations they already had, rather than reshuffling who is odd.
+    That is what makes a ladder of renders comparable.
+
+    The scale is chosen so the dial reads as a fraction of a turn:
+
+        deviation_i = TAU * disorder * rank_i,   rank_i ~ U[0, 1)
+
+    so ``disorder = 0`` is perfectly lawful, ``disorder = 0.01`` spreads the
+    population over 1% of a turn (3.6°, Molnar's figure), and ``disorder = 1.0``
+    spreads it over a full turn, which is the same as having no law at all.
+
+    Two shapes, and they are different pieces:
+
+    ``FIXED``
+        Each object is permanently a little off its lawful phase. A **flawed
+        lattice** — the error is a property of the object, it never resolves, and
+        a trail records the same wrongness for the whole run.
+    ``WANDER``
+        Each object drifts slowly around its lawful phase. A **breathing
+        lattice** — every object is correct on average and wrong at any instant,
+        and the field is never quite still.
+
+    Both stay inside cut C's rules. ``FIXED`` is baked into the accumulator once,
+    at construction, and then simply integrates. ``WANDER`` contributes a
+    per-frame **increment** — the exact difference of its slow oscillation
+    between this frame and the last — so the phase is still only ever added to,
+    and the deviation stays bounded instead of accumulating away. Nothing is ever
+    assigned a position.
+
+    Determinism is by construction: rank, wander period and wander starting phase
+    all come from ``default_rng(seed)``, and stepping is pure arithmetic on
+    float64 in a fixed order. Cut B's ``--verify`` passes on scenes using this.
+    """
+
+    FIXED = "fixed"
+    WANDER = "wander"
+
+    __slots__ = ("_n", "_disorder", "_mode", "_amp", "_wphase", "_wrate", "_prev")
+
+    def __init__(
+        self,
+        n: int,
+        disorder: float = 0.0,
+        mode: str = FIXED,
+        seed: int = 0,
+        wander_frames: float = 90.0,
+        wander_spread: float = 0.6,
+    ):
+        if not 0.0 <= disorder <= 1.0:
+            raise ValueError("disorder must be in [0, 1]")
+        if mode not in (self.FIXED, self.WANDER):
+            raise ValueError(f"mode must be {self.FIXED!r} or {self.WANDER!r}")
+        if wander_frames <= 0:
+            raise ValueError("wander_frames must be > 0")
+
+        self._n = int(n)
+        self._disorder = float(disorder)
+        self._mode = mode
+
+        rng = np.random.default_rng(seed)
+        rank = rng.random(self._n)
+        # Magnitude from the dial and the rank, nothing else. Drawn before the
+        # wander parameters so that rank — hence *who* is odd — does not change
+        # when the mode does.
+        self._amp = TAU * self._disorder * rank
+
+        if mode == self.WANDER:
+            # Per-object period, spread around wander_frames so the field does
+            # not breathe in unison. Periods are in FRAMES, like every other rate
+            # in this module.
+            period = wander_frames * (1.0 - wander_spread + 2.0 * wander_spread * rng.random(self._n))
+            self._wrate = TAU / period
+            self._wphase = rng.random(self._n) * TAU
+            self._prev = self._amp * np.sin(self._wphase)
+        else:
+            self._wrate = np.zeros(self._n)
+            self._wphase = np.zeros(self._n)
+            self._prev = np.zeros(self._n)
+
+    # -- what the phase accumulator needs --------------------------------
+    def baked(self) -> np.ndarray:
+        """The deviation folded into the phase at construction.
+
+        ``FIXED`` puts its whole deviation here — one offset, integrated once,
+        carried forever. ``WANDER`` puts its *starting* value here so that frame
+        0 already sits where the oscillation says it should, and contributes the
+        rest through :meth:`increment`.
+        """
+        return self._amp * np.sin(self._wphase) if self._mode == self.WANDER else self._amp.copy()
+
+    def increment(self) -> np.ndarray:
+        """One frame's contribution to the phase. Advances internal state.
+
+        ``FIXED`` returns zeros — its deviation is already in the accumulator and
+        re-adding it every frame would turn a constant offset into a drift.
+
+        ``WANDER`` returns the exact difference of its oscillation across this
+        frame. Differencing rather than differentiating matters: the sum of these
+        increments telescopes back to ``amp*sin(wphase)`` exactly, so the
+        deviation stays bounded by ``amp`` no matter how long the render runs.
+        A ``cos``-derivative would accumulate its own truncation error and the
+        "small" deviation would slowly stop being small.
+        """
+        if self._mode != self.WANDER:
+            self._prev = self._prev  # no state to advance
+            return np.zeros(self._n)
+        self._wphase = self._wphase + self._wrate
+        cur = self._amp * np.sin(self._wphase)
+        delta = cur - self._prev
+        self._prev = cur
+        return delta
+
+    # -- inspection ------------------------------------------------------
+    @property
+    def disorder(self) -> float:
+        return self._disorder
+
+    @property
+    def mode(self) -> str:
+        return self._mode
+
+    @property
+    def amplitude(self) -> np.ndarray:
+        """Per-object deviation magnitude, in radians."""
+        view = self._amp.view()
+        view.flags.writeable = False
+        return view
+
+    def turns(self) -> np.ndarray:
+        """Per-object deviation magnitude as a fraction of a turn — the dial's
+        own units, for checking that 0.01 really is 1%."""
+        return self._amp / TAU
+
+    def __len__(self) -> int:
+        return self._n
+
+    def __repr__(self) -> str:
+        if not self._n:
+            return "Disorder(empty)"
+        return (
+            f"Disorder(n={self._n}, disorder={self._disorder}, mode={self._mode!r}, "
+            f"max {self.turns().max():.4f} turns)"
+        )
 
 
 class IntegratedPhase:
@@ -72,7 +230,7 @@ class IntegratedPhase:
         ph.advance(scale=0.0)        # a stop. not a jump to zero.
     """
 
-    __slots__ = ("_phase", "_rate", "_n", "_frames")
+    __slots__ = ("_phase", "_rate", "_n", "_frames", "_disorder")
 
     def __init__(
         self,
@@ -81,6 +239,7 @@ class IntegratedPhase:
         seed: int | None = None,
         spread: float = TAU,
         phase0: np.ndarray | None = None,
+        disorder: Disorder | None = None,
     ):
         if n < 0:
             raise ValueError("n must be >= 0")
@@ -96,6 +255,15 @@ class IntegratedPhase:
             self._phase = np.random.default_rng(seed).random(self._n) * float(spread)
         else:
             self._phase = np.zeros(self._n, dtype=np.float64)
+
+        # CUT D. The deviation is part of the phase from frame 0 — it is not a
+        # correction applied on the way out. An object with disorder is still
+        # never *placed*; it simply integrates from somewhere slightly else.
+        if disorder is not None and len(disorder) != self._n:
+            raise ValueError(f"disorder must have n={self._n}, got {len(disorder)}")
+        self._disorder = disorder
+        if disorder is not None:
+            self._phase = self._phase + disorder.baked()
 
         self._rate = self._broadcast(rate)
 
@@ -160,8 +328,18 @@ class IntegratedPhase:
         response. Setting it to 0 stops motion without moving anything; setting
         it negative runs the phase backwards *through* its history rather than
         reflecting it.
+
+        A :class:`Disorder` in ``wander`` mode adds its increment here, so the
+        deviation rides in the same accumulator as the law and obeys the same
+        rule — added, never assigned. Note the disorder increment is deliberately
+        **not** multiplied by ``scale``: the deviation is authored independently
+        of the signal, so stopping the field does not stop it breathing. That is
+        the difference between a second authored quantity and a modulation of the
+        first.
         """
         self._phase += self._rate * np.asarray(scale, dtype=np.float64)
+        if self._disorder is not None:
+            self._phase += self._disorder.increment()
         self._frames += 1
 
     def set_rate(self, rate: float | np.ndarray) -> None:
