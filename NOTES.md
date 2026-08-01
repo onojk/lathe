@@ -748,6 +748,74 @@ Stills at `baseline/cutE2_*.png`.
 
 ---
 
+## Phase 9 — cut E3: both folds (branch `cut-e2-bufferfold`)
+
+`work/cut_e3.py`. Geometry fold at N=16, buffer fold at M=10, deliberately
+incommensurate; plus the matched N=M=16 control.
+
+### The arithmetic
+
+The geometry at N=16 emits 2N=32 images, so its angular period is
+`2*pi/32 = 11.25 deg`. The buffer fold at M=10 has a fundamental wedge of
+`pi/10 = 18 deg`. Eighteen is not a multiple of 11.25, so the buffer's wedge
+contains **1.6 geometry periods** — what gets replicated is a fragment that does
+not tile the thing it came from. `18/11.25 = 8/5`, so the beat envelope closes
+after 5 buffer wedges = 8 geometry periods = **90 degrees**, predicting a 4-fold
+variation riding on top of the 20-fold figure.
+
+The control at M=16 gives a buffer wedge of `pi/16 = 11.25 deg` — exactly the
+geometry's own period. The two fundamental domains coincide, so the buffer fold
+should reproduce the pattern it was handed and add nothing.
+
+### Which is which
+
+- **`Beat1610` — incommensurate.** 20 petals of **visibly unequal width**, dark
+  radial seams at irregular intervals, and a rim of arcs that does **not** line
+  up with the petal boundaries. The inequality varies slowly around the ring
+  rather than randomly, which is what a beat looks like and is consistent with
+  the predicted 90-degree envelope.
+- **`Matched1616` — the control.** 32 regular, evenly spaced petals; the rim arcs
+  align with the petals; one coherent symmetry throughout. Exactly as predicted:
+  the buffer fold added no structure the geometry did not already have.
+
+So the control did its job — it confirms that the irregularity in `Beat1610` is
+the interference and not an artefact of running two folds at once.
+
+Both are chunk-exact: **VERIFIED 90/90** over 3 chunks.
+
+### The honest reading
+
+It is neither the best thing in the project nor mud. Two things are true:
+
+**The beat is real and it is structure, not noise.** The petal widths vary
+periodically, and that variation is a quantity neither fold produces alone. As a
+demonstration that the moire idea transfers from space to time, it works.
+
+**Both E3 variants lose what made E1 good.** E1's rosette is crisp thin strokes
+with visible mirror pairing at the seams. Under accumulation both variants become
+broad soft petals — the linework is gone, replaced by mass. E3 is a different
+aesthetic from E1, not an enhancement of it. If the appeal of the geometry fold
+was the drawing quality, E3 trades it away.
+
+And a caution about the beat specifically: at a glance `Beat1610` reads as
+`Matched1616` *slightly wrong* rather than as its own object. The interference is
+legible once you know to look for unequal petals; it does not announce itself.
+That is the same failure mode as cut D at low disorder, and it suggests the
+mismatch wants to be larger — M=7 or M=6 against N=16 — before the beat becomes
+the subject rather than a defect. Untested; worth a render before deciding
+anything.
+
+Given all that: **the matched control is the better still, and the incommensurate
+one is the more interesting film.** The beat's slow variation around the ring is a
+temporal quantity, and a single frame is the worst possible way to look at it —
+which is exactly the argument for judging this one in motion rather than from the
+stills here. `Beat1610Hue` is also rendered, ageing the history as it folds so the
+interference reads in colour as well as placement.
+
+Stills at `baseline/cutE3_*.png`.
+
+---
+
 ## Still open
 
 - **`WanderBurn` vs `WanderTunnel`** — which scale direction is the default. Both
