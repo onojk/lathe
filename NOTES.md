@@ -415,3 +415,27 @@ Stills at `baseline/cutC_*.png`, frames 0/60/120/179.
 *(Caveat on the field pair: ticks are only drawn in the integrated branch, so the
 tick marks are not part of the comparison. The arm angles are. `Teleport` is the
 cleaner artifact and is the one to read.)*
+
+---
+
+## Regression, after all three cuts
+
+The three stock pieces re-rendered at 720p30/6s on the fork at `ca9022d8`, stills
+compared to `baseline/`:
+
+```
+CrankTowerS  TollS  WanderS   f0 f60 f120 f179   12/12 IDENTICAL
+```
+
+Cuts A, B and C add capability without touching what stock renders. The feedback
+path only engages when a scene sets `clear_each_frame = False`, the chunked driver
+is opt-in, and `IntegratedPhase` is a new module nothing existing imports.
+
+## Still open
+
+- **`WanderBurn` vs `WanderTunnel`** — which scale direction is the default. Both
+  render, both are committed, both have stills at 6s and 14s. Eyes decision.
+- **A measured warm-up bound.** `--warm horizon` is 6 frames short on `WanderBurn`.
+  A bound that is *derived* rather than tuned would make bounded chunking usable;
+  the current honest position is that the exact default costs redundant
+  compositing and that is that.
