@@ -557,6 +557,101 @@ measurement. The stills are at `baseline/cutD_*.png`, frames 0/60/120/179.
 
 ---
 
+## Phase 7 — cut E1: geometry fold
+
+`manim/mobject/kaleidoscope.py`, demo `work/cut_e1.py`.
+
+**Source note:** there is no `mirror.py` on this machine. The wedge geometry was
+ported from superanimator's `--mirror` path — `choreograph.py` (wedge sizing,
+copy count) and `render.py` (`tri`, `affine`) — which matches every ruling in the
+brief. This is a port of that code, not a reimplementation from the description.
+
+### The construction
+
+One wedge of `pi/N` authored; **2N** images, alternating reflection. `2N` and not
+`N` because reflection alone leaves every other wedge bare — the mirror *pair* is
+the unit that tiles. Sector `k` spans `[k*wedge, (k+1)*wedge]`, and odd sectors
+run backwards from their far edge:
+
+```
+ang = k*wedge + (wedge - th  if k odd  else th)
+```
+
+All three rulings carried across and checked:
+
+1. **Odd images run backwards from the far edge.** Verified numerically for
+   images 0,1,2,3,7 — each lands exactly on `(k+1)*wedge - th` or `k*wedge + th`.
+2. **`th` folded into `[0, wedge]` every frame** by `fold()` (superanimator's
+   `tri`), analytically, so it stays closed form and costs nothing at an
+   arbitrary frame index. Reflecting rather than wrapping means an element
+   reaching a seam turns back, and since the neighbour is its mirror the turn
+   reads as continuing straight across.
+3. **Reflect, then rotate, then translate, as one general affine.** The linear
+   part is built first *including* the flip; translation is solved after.
+   Determinants of the first four images: `[1, -1, 1, -1]` — the reflection's
+   negative determinant is in the linear map, where it belongs, not patched up
+   afterwards.
+
+**Subpath packing held.** A contiguous source gives 32 subpaths in **one**
+VMobject with zero submobjects; a 3-stroke motif gives 96 subpaths, still one
+mobject. Cairo sees 1 object, not 32.
+
+### Disorder is per IMAGE, not per element
+
+A mandala's claim is that all 2N images are identical, so that is what the dial
+breaks. The deviation is an angular offset on each image's placement angle,
+carried in an `IntegratedPhase` over `2N` entries with `rate=0` — the images do
+not turn on their own, and the only thing that moves them is the authored
+deviation. Cut C's rules hold: integrated, per frame, never assigned. A
+disordered image is in the wrong *place*, not the wrong *shape*.
+
+Chunk-exact: `E000`, `E0006`, `E020` all **VERIFIED 90/90** frames over 3 chunks.
+
+### The expectation did not hold — it went the other way
+
+The prediction was that a rosette would tolerate *more* disorder than the arm
+field's 0.13, because 2N images repeating one mark is a stronger law than 144
+arms pointing one way.
+
+**It tolerates roughly twenty times less.** At `disorder = 0.01` — invisible in
+the arm field — the rosette is already visibly irregular.
+
+The reason is that the dial is absolute (a fraction of a **full turn**) while the
+rosette's law operates at the scale of the **wedge**, which at N=16 is 1/32 of a
+turn. The same dial setting is therefore 2N times harsher on a rosette. "Stronger
+law" turned out to mean "finer law", and finer laws are broken by smaller
+absolute errors.
+
+Finer ladder, deviation expressed as a fraction of the wedge:
+
+| disorder | % of wedge | reading |
+|---|---:|---|
+| 0.000 | 0% | perfectly even |
+| 0.002 | 6% | still reads as perfect |
+| 0.004 | 13% | slight irregularity on a close look |
+| **0.006** | **19%** | **irregularity plainly visible — spacing uneven** |
+| 0.008 | 26% | clearly irregular, images beginning to clump |
+| 0.010 | 32% | definite clumping |
+| 0.20 | 640% | heavily clumped; reads as a scattered star |
+
+**Two different laws are being read, and they have different thresholds:**
+
+- *"All 2N images are identical"* — broken at **~0.006** (19% of the wedge).
+- *"There is rotational structure here"* — survives past **0.20**. Even heavily
+  clumped, it still reads as a rosette.
+
+The arm field had only one claim and so only one threshold. That is the real
+difference between the two demos, and it is more interesting than the prediction
+would have been.
+
+**The unifying number:** both thresholds sit at roughly 20-26% of the law's own
+angular period. The arm field's period is 180° (a `Line` has 180° symmetry) and
+it broke at 47° — 26%. The rosette's identity period is the wedge, 11.25°, and it
+broke at 2.16° — 19%. The dial is absolute; legibility is relative to whatever
+period the law is stated in. Stills at `baseline/cutE1_*.png`.
+
+---
+
 ## Still open
 
 - **`WanderBurn` vs `WanderTunnel`** — which scale direction is the default. Both
