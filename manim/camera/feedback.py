@@ -46,7 +46,7 @@ __all__ = ["FeedbackParams", "hue_rotation_matrix", "apply_feedback"]
 class FeedbackParams:
     """Scene-level feedback settings, read off a Scene by :meth:`from_scene`."""
 
-    __slots__ = ("clear", "decay", "scale", "hue")
+    __slots__ = ("clear", "decay", "scale", "hue", "fold", "fold_bilinear")
 
     def __init__(
         self,
@@ -54,11 +54,16 @@ class FeedbackParams:
         decay: float = 1.0,
         scale: float = 1.0,
         hue: float = 0.0,
+        fold: int = 0,
+        fold_bilinear: bool = True,
     ):
         self.clear = clear
         self.decay = float(decay)
         self.scale = float(scale)
         self.hue = float(hue)
+        # CUT E2: M-fold of the buffer itself. 0 = off.
+        self.fold = int(fold)
+        self.fold_bilinear = bool(fold_bilinear)
 
     @classmethod
     def from_scene(cls, scene) -> FeedbackParams:
@@ -67,6 +72,8 @@ class FeedbackParams:
             decay=getattr(scene, "feedback_decay", 1.0),
             scale=getattr(scene, "feedback_scale", 1.0),
             hue=getattr(scene, "feedback_hue", 0.0),
+            fold=getattr(scene, "feedback_fold", 0),
+            fold_bilinear=getattr(scene, "feedback_fold_bilinear", True),
         )
 
     @property
@@ -88,7 +95,7 @@ class FeedbackParams:
     def __repr__(self) -> str:
         return (
             f"FeedbackParams(clear={self.clear}, decay={self.decay}, "
-            f"scale={self.scale}, hue={self.hue})"
+            f"scale={self.scale}, hue={self.hue}, fold={self.fold})"
         )
 
 
@@ -194,7 +201,10 @@ def _decay_toward(
 
 
 def apply_feedback(
-    prev: np.ndarray, background: np.ndarray, params: FeedbackParams
+    prev: np.ndarray,
+    background: np.ndarray,
+    params: FeedbackParams,
+    folder=None,
 ) -> np.ndarray:
     """Turn last frame into this frame's ground.
 
@@ -208,6 +218,13 @@ def apply_feedback(
     out = prev.copy()
     rgb = out[..., :3]
     bg = background[..., :3]
+
+    # CUT E2. Fold the history before anything is done to it, so what decays is
+    # the folded figure rather than a figure that gets folded on the way out.
+    # Folding last would kaleidoscope a already-decayed frame every time and the
+    # 2M images would each carry a different amount of decay.
+    if params.fold and folder is not None:
+        rgb = folder.apply(rgb)
 
     rgb = _scale_about_centre(rgb, params.scale, bg)
 

@@ -57,6 +57,11 @@ class CairoRenderer:
         # CUT A: previous composited frame, and the scene's feedback settings.
         self._feedback_buf: PixelArray | None = None
         self.feedback = FeedbackParams()
+        # CUT E2: the buffer fold's sampling map. Depends only on M and the frame
+        # size, never on the contents or the frame number, so it is built once and
+        # reused — which is also what makes it trivially deterministic.
+        self._folder: Any = None
+        self._folder_key: tuple | None = None
 
     def init_scene(self, scene: Scene) -> None:
         self.file_writer: Any = self._file_writer_class(
@@ -155,7 +160,10 @@ class CairoRenderer:
         elif self.feedback.enabled and self._feedback_buf is not None:
             self.camera.set_frame_to_background(
                 apply_feedback(
-                    self._feedback_buf, self.camera.background, self.feedback
+                    self._feedback_buf,
+                    self.camera.background,
+                    self.feedback,
+                    self._folder_for(self._feedback_buf),
                 )
             )
         else:
@@ -163,6 +171,25 @@ class CairoRenderer:
 
         kwargs["include_submobjects"] = include_submobjects
         self.camera.capture_mobjects(mobjects, **kwargs)
+
+    def _folder_for(self, frame: PixelArray):
+        """The CUT E2 fold map for the current settings, built at most once.
+
+        Keyed on ``(M, height, width, bilinear)``. If the scene is not folding,
+        this is ``None`` and ``apply_feedback`` skips the fold entirely.
+        """
+        if not self.feedback.fold:
+            return None
+        h, w = frame.shape[:2]
+        key = (self.feedback.fold, h, w, self.feedback.fold_bilinear)
+        if key != self._folder_key:
+            from ..camera.buffer_fold import BufferFold
+
+            self._folder = BufferFold(
+                self.feedback.fold, w, h, bilinear=self.feedback.fold_bilinear
+            )
+            self._folder_key = key
+        return self._folder
 
     def compose_frame(
         self,

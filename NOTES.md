@@ -652,6 +652,102 @@ period the law is stated in. Stills at `baseline/cutE1_*.png`.
 
 ---
 
+## Phase 8 — cut E2: buffer fold (branch `cut-e2-bufferfold`)
+
+`manim/camera/buffer_fold.py`, wired into cut A's feedback path, demo
+`work/cut_e2.py`.
+
+E1 folds geometry, so it can only fold things that are *objects*. E2 folds the
+**feedback buffer** — the previous frame, reflected and rotated into 2M images
+before it is composited back as this frame's ground. What that buys is the thing
+the geometry path cannot do at all: **one continuous mark that never repeats
+paints a symmetric rosette purely by moving**, and its trail is the mandala.
+
+Same fundamental domain and same alternating reflection as E1, resolved per pixel
+instead of per object. The map depends only on `M`, the frame size and the centre
+— never on contents or frame number — so it is built once and applied as a
+gather, which is also what makes it trivially deterministic.
+
+### A claim I got wrong and had to correct
+
+The first version of the module asserted the fold was *idempotent* on the
+fundamental wedge: inside sector 0, `k = 0` and `local = theta`, so the source
+coordinate is the destination coordinate and the sample should be the identity.
+
+Analytically true, numerically false. `r` and `theta` come out of
+`hypot`/`arctan2` and go back through `cos`/`sin`, and the round trip lands a
+fraction of a pixel off — so under bilinear it is a real blend. Measured on
+random noise at M=10, `fold(fold(x)) != fold(x)` in **both** sampling modes.
+
+What is true is weaker and still useful: repeated folding **converges to a fixed
+point rather than diverging** — 51 applications under bilinear, 3 under nearest.
+The blur is bounded and self-limiting, not cumulative without end. The docstring
+now says that instead.
+
+### Exactness — run first, as instructed, and the worry was backwards
+
+The concern was that a fold is a resample at arbitrary wedge angles landing off
+pixel centres, and cut B had already found bilinear diffusion outliving its own
+decay curve.
+
+**Default (exact) mode: `WanderFold` and `WanderFoldNearest` both VERIFIED
+90/90.** Expected — full composite replay from frame 0 reproduces every
+operation.
+
+The interesting result is the **bounded** mode. Run long enough to actually
+exercise it (300 frames against a horizon of 182, so the last chunk genuinely
+starts cold):
+
+| warm-up | frames wrong (of 300) |
+|---:|---|
+| 182 (`horizon`) | **0 — exact** |
+| 90 | **0 — exact** |
+| 40 | 27 |
+| 20 | 87 |
+| 10 | 117 |
+| 5 | 132 |
+
+So with the fold, `horizon()` is **sufficient, and about two to four times more
+conservative than necessary** — the real requirement sits between 40 and 90
+frames. Compare the unfolded case (`WanderBurn`, decay 0.90, horizon 53) where
+`horizon()` was **insufficient**, missing 12 of 120 frames.
+
+The fold made chunk-exactness *easier*, not harder, and the reason is that the
+fold is aggressively **lossy**. Every frame it discards everything outside the
+fundamental wedge and rewrites it from the wedge — at M=10 that is 95% of the
+frame overwritten per frame. History dies far faster than the decay curve alone
+predicts. The plain `scale` resample, by contrast, *advects* content without
+destroying it, which is exactly why it outlived its decay curve.
+
+**Nothing was tuned.** The default remains full replay from frame 0, `--warm`
+remains opt-in and still announces that it is not guaranteed exact. That
+`horizon()` happens to be sufficient at these fold settings is a measurement on
+one scene at one `M` and one decay, not a derivation, and it is not enough to
+change a default on.
+
+### What it looks like
+
+`WanderFold` (M=10, 20 images, decay 0.97) is the pairing worth having. The
+wanderer — the one thing in `Wander` that is not quantised, never lands on a
+site, and never repeats — draws a symmetric 20-pointed star out of nothing but
+its own history. At frame 60 the rosette is still assembling and reads as a few
+disconnected gold hooks; by frame 179 it has closed into a figure. The single
+un-folded arm visible at lower-left is the wanderer's *current* position, the one
+piece of the trail that has not yet been folded — the live edge of the drawing.
+
+The hopper lattice folds too, into concentric ring structure, so the piece keeps
+its quantised-versus-continuous contrast: discrete stamps arranged in rings,
+one continuous line crossing them.
+
+`TollFold` is the control and confirms the reading. `Toll` is already a field of
+many marks with no single continuous thing to trace, so folding it produces a
+dense ordered mandala rather than a figure emerging — more order, no new subject.
+Folding rewards a piece that has **one** thing worth tracing.
+
+Stills at `baseline/cutE2_*.png`.
+
+---
+
 ## Still open
 
 - **`WanderBurn` vs `WanderTunnel`** — which scale direction is the default. Both
