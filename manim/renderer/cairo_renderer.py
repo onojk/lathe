@@ -164,12 +164,20 @@ class CairoRenderer:
         kwargs["include_submobjects"] = include_submobjects
         self.camera.capture_mobjects(mobjects, **kwargs)
 
-    def render(
+    def compose_frame(
         self,
         scene: Scene,
-        time: float,
         moving_mobjects: Iterable[Mobject] | None = None,
-    ) -> None:
+    ) -> PixelArray:
+        """Composite one frame and advance the feedback buffer, without writing
+        it anywhere.
+
+        CUT B calls this directly. A chunk that does not start at frame 0 has to
+        rebuild the feedback buffer before it may capture anything, which means
+        composing frames it then throws away — so composing and writing cannot be
+        the same operation. :meth:`render` is now just this plus a write, so the
+        warm-up path and the capture path are the same code and cannot drift.
+        """
         self.update_frame(scene, moving_mobjects)
         frame = self.get_frame()
         # Retain the composited result, not the mobject layer, so trails feed on
@@ -177,7 +185,15 @@ class CairoRenderer:
         # and cut B has to reconstruct it at every chunk boundary.
         if self.feedback.enabled:
             self._feedback_buf = frame
-        self.add_frame(frame)
+        return frame
+
+    def render(
+        self,
+        scene: Scene,
+        time: float,
+        moving_mobjects: Iterable[Mobject] | None = None,
+    ) -> None:
+        self.add_frame(self.compose_frame(scene, moving_mobjects))
 
     def get_frame(self) -> PixelArray:
         """Gets the current frame as NumPy array.

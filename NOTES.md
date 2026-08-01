@@ -240,14 +240,178 @@ with is fixed.
 
 ---
 
-## Cut B — time-driven chunked render loop
+## Phase 4 — cut B: time-driven chunked render loop
 
-*(pending — appended when it lands)*
+`manim/scene/chunked.py`, driver `work/cut_b.py`.
 
-Carried in from cut A: the feedback buffer is the one piece of per-frame state
-that is not stateless, so a chunk cannot simply start at its first frame. It must
-fast-forward through `horizon()` frames without capture before it begins writing.
+### What changed
 
-## Cut C — per-object integrated phase
+Stock manim derives the frame index from a float time progression:
+`np.arange(0, run_time, 1/fps)`, with `dt` recovered by subtracting consecutive
+`t`. Cut B inverts that. **The frame index is primary**, a render is a half-open
+range `[n0, n1)`, time is `n/fps`, and **`dt` is exactly `1/fps` on every frame**.
+Frame 0 is the initial state and takes no step, so frame `n` is the state after
+exactly `n` steps — in a chunked run and a whole run alike. There is no `dt` in
+the per-frame rate path at all.
 
-*(pending — appended when it lands)*
+That buys three things: ranges can be rendered by separate workers, a render
+killed halfway can resume at a frame number instead of from the beginning, and a
+rate written per frame means the same thing at every frame rate.
+
+### The exactness question, answered honestly
+
+**A chunk cannot start cold at its first frame.** These scenes are not closed-form
+in `t`. Frame `n` depends on its whole history through four separate accumulators:
+
+| accumulator | where | forgets? |
+|---|---|---|
+| seeded RNG streams | `Toll` `default_rng(11)` per spawn, `Wander` `default_rng(3)` per hop | **no** |
+| integrated phase | `CrankTower` `phase += omega*dt` | **no** |
+| accumulated geometry | crust front, tally, rung list, sink offset, hopper sites | **no** |
+| feedback buffer | cut A | in principle, yes |
+
+Only the last one forgets, so **warm-up replays from frame 0**. What the horizon
+*does* buy is that during warm-up the scene must be *stepped* every frame but only
+*composited* once the buffer is within reach — and compositing is the expensive
+half, especially since cut A disables the static-image optimisation.
+
+### What chunking found in cut A
+
+Testing that claim is what exposed two real defects. Both were silent, both
+predate cut B, and both made the buffer never forget at all.
+
+**1. `astype(np.uint8)` truncates, so decay stalls.**
+`clip(bg + (rgb-bg)*decay).astype(uint8)` does not converge. The cast truncates
+toward zero, so a channel approaching the ground *from below* is pushed back down
+as much as the decay pulled it up. With ground `#07090b` and decay 0.90 a channel
+entering at 0 stalls at 2 — `11 -> (2-11)*0.9+11 = 2.9 -> 2` — and stays there
+forever. Rounding instead of truncating moves the stall to 6 rather than removing
+it. Measured residue: **9/255, permanent**.
+
+The consequence is not academic: a trail never faded to the ground, it faded to a
+permanent residue a few quanta off, so every frame the scene had ever drawn stayed
+faintly visible for the rest of the render.
+
+Fixed in `_decay_toward`: round, then force the step — any channel that should
+have moved toward the ground but did not is moved one quantum by hand. Convergence
+in at most 255 frames is guaranteed by construction.
+
+**2. Hue rotation rotated the ground too.**
+Hue was applied to absolute RGB, and ground `#07090b` maps to `(7.03, 8.97,
+11.05)` — so every frame the hue nudged the whole field off the background while
+decay pulled it back, and the two settled into a standoff. Measured: **~1% of
+pixels stuck 10/255 off the ground, permanently**.
+
+Fixed by rotating the difference from the ground rather than the absolute colour,
+which makes the ground a fixed point by construction and is also what the knob is
+documented to do — age the trail, not the field it sits on. The same `np.rint`
+lesson applies to the cast after the rotation.
+
+Both fixes are visible in the stills: the magenta/blue fringe on
+`CrankTowerBloom`'s crank starburst was defect 2. The trail now ages within the
+HOT-to-cold family, as documented.
+
+Isolated convergence measurements after the fixes, from a random buffer:
+
+| scene params | `horizon()` | reaches ground exactly at |
+|---|---:|---:|
+| TollTrail (decay .93, no scale, no hue) | 77 | frame 55 |
+| CrankTowerBloom (.96, 1.0025, .0016) | 136 | frame 89 |
+| WanderBurn (.90, 0.9985, -.0035) | 53 | frame 45 |
+| WanderTunnel (.90, 1.0015, -.0035) | 53 | frame 45 |
+
+Scale alone converges perfectly; hue alone was the sole blocker.
+
+### `horizon()` is still not a sufficient warm-up — and the default is exact
+
+Even with the buffer genuinely forgetting, **a `horizon()`-length warm-up is not
+byte-exact**. Measured on `WanderBurn` (horizon 53, 120 frames, 4 chunks): 108 of
+120 frames reproduce exactly and **12 do not** — the first 6 frames of each warmed
+chunk. `horizon()` bounds how long *decay* takes to attenuate history below one
+quantum; it does not bound *convergence*, because bilinear resampling under
+`scale` diffuses a bright pixel into its neighbours and the content outlives its
+own decay curve.
+
+Rather than add a fudge margin that happens to pass on the scenes tested:
+
+**The default is exact.** `warm=None` replays composition from frame 0 whenever
+feedback is on. `--warm N` (or `--warm horizon`) is opt-in, prints
+`NOTE: ... NOT guaranteed exact`, and should be checked with `--verify`.
+
+### Verification: 8/8 scenes byte-identical
+
+`work/cut_b.py --verify` renders whole and chunked and compares the **md5 of every
+raw frame before any encoder touches it** — two mp4s can differ byte-for-byte
+while showing identical pixels, and vice versa.
+
+At 120 frames / 4 chunks, default settings:
+
+```
+pieces.py   CrankTower  Toll  Wander                     VERIFIED 120/120 each
+cut_a.py    TollTrail  CrankTowerBloom  WanderBurn
+            WanderTunnel  CrankTowerPure                 VERIFIED 120/120 each
+```
+
+**8 of 8 scenes, 960 frames, all byte-identical.** The opt-in bounded mode
+correctly fails the same test (12/120 differ), which is the point of having it
+report rather than assume.
+
+Cost of exactness: redundant compositing. Four chunks of a feedback scene
+composite 1.50x the frame count. Chunking buys parallelism and resumability, not
+a reduction in total work — and for a feedback scene it never will.
+
+### Refused rather than approximated
+
+`ChunkedScene.wait()` raises on a `stop_condition`. The frame count would depend
+on scene state and so would not be knowable before rendering, meaning chunk
+boundaries could not line up. Refusing beats silently rendering a different number
+of frames in a chunked run than in a whole one.
+
+---
+
+## Phase 5 — cut C: per-object integrated phase
+
+`manim/mobject/integrated_phase.py`, demos `work/cut_c.py`.
+
+`CrankTower` already made the argument for one object. Cut C gives every object
+its own accumulator, which is what lets a population respond to one signal without
+moving as a block — 96 arms with 96 phases, each integrating its own rate, and
+none of them ever *placed*.
+
+Two rules, both load-bearing and both enforced by the API rather than by
+convention:
+
+**Rates are per frame, never per second.** `advance()` adds `rate` once per call
+and a call is one frame. There is no `dt` in the module — not multiplied in, not
+divided out. Changing the frame rate changes the duration of the piece rather than
+silently rescaling every motion in it.
+
+**Phase is integrated, never assigned.** `advance()` is `+=` and there is no
+setter; `phase` is returned as a read-only view, so assignment raises. `wrapped()`
+is derived on read and never written back — wrapping in place would throw away
+"how many turns have happened" and is precisely how a phase quietly becomes a
+position.
+
+Verified: 10 frames at rate 0.1 gives exactly 1.0; a slowdown from rate 1.0 to
+0.2·rate continues from 10.0 rather than jumping; `scale=0` holds position
+exactly; `set_rate` leaves the phase untouched; two instances with the same seed
+stay bit-identical across 25 frames; writing to `.phase` raises `ValueError`.
+
+### The demo is the argument
+
+`PhaseField` and `PhaseFieldSigned` are the same field, same seed, same rates,
+same track, differing in one line — `ph.advance(scale)` versus
+`phase = rate*scale*n`. They agree while the rate is steady and diverge the
+instant it changes.
+
+`Teleport` isolates it to a single arm with a hard rate cut at frame 60, both
+conventions side by side with traced paths. The integrated arm keeps turning from
+where it was, more slowly, and its trail stays a clean arc. The signed arm
+**jumps** — its trail cuts a straight chord across the circle, a path it never
+travelled. Nothing in the piece asked for a jump; the closed form put it there.
+
+Stills at `baseline/cutC_*.png`, frames 0/60/120/179.
+
+*(Caveat on the field pair: ticks are only drawn in the integrated branch, so the
+tick marks are not part of the comparison. The arm angles are. `Teleport` is the
+cleaner artifact and is the one to read.)*

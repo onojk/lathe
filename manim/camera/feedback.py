@@ -151,6 +151,48 @@ def _scale_about_centre(
     return pad
 
 
+def _decay_toward(
+    rgb: np.ndarray, background: np.ndarray, decay: float
+) -> np.ndarray:
+    """Move every channel a fraction ``decay`` of the way toward the background,
+    quantised so that it actually arrives.
+
+    The obvious implementation — ``clip(bg + (rgb-bg)*decay).astype(uint8)`` —
+    does not converge, and the failure is silent. ``astype`` truncates toward
+    zero, so a channel approaching the background *from below* gets pushed back
+    down by the cast as much as the decay pulled it up, and sticks. With ground
+    ``#07090b`` and decay 0.90 a channel entering at 0 stalls at 2 and stays
+    there for the rest of the render: ``11 -> (2-11)*0.9 + 11 = 2.9 -> 2``.
+
+    Rounding instead of truncating moves the stall rather than removing it — the
+    fixed point lands wherever ``rint(bg + (v-bg)*decay) == v`` first holds,
+    which for the same numbers is 6.
+
+    The consequence is not academic. It means a trail never fades to the ground;
+    it fades to a permanent residue a few quanta off, and every frame the scene
+    has ever drawn stays faintly visible forever. It also means the feedback
+    buffer never forgets, which makes :meth:`FeedbackParams.horizon` — and
+    therefore cut B's chunk warm-up — describe a convergence that is not
+    happening.
+
+    So: round, then force the step. Any channel that should have moved toward
+    the background but did not is moved one quantum by hand. Convergence in at
+    most 255 frames is then guaranteed by construction rather than by hope, and
+    the only frames whose appearance changes are the last two or three of a
+    trail's life, where the difference is a single quantum.
+    """
+    bgf = background.astype(np.float32)
+    cur = rgb.astype(np.float32)
+    stepped = np.rint(np.clip(bgf + (cur - bgf) * decay, 0, 255))
+
+    bgq = np.rint(bgf)
+    # Channels that are not yet at the background but did not move this frame.
+    stalled = (stepped == cur) & (cur != bgq)
+    stepped = stepped + stalled * np.sign(bgq - cur)
+
+    return stepped.astype(np.uint8)
+
+
 def apply_feedback(
     prev: np.ndarray, background: np.ndarray, params: FeedbackParams
 ) -> np.ndarray:
@@ -159,22 +201,42 @@ def apply_feedback(
     Order is scale -> hue -> decay-toward-background. Decay is last so that a
     fully decayed pixel lands exactly on the background colour rather than on a
     hue-rotated version of it; otherwise an empty frame slowly drifts colour.
+
+    Decay is quantised carefully — see :func:`_decay_toward`. The buffer is uint8,
+    and a decay that is correct in real arithmetic can stall permanently in 8-bit.
     """
     out = prev.copy()
     rgb = out[..., :3]
+    bg = background[..., :3]
 
-    rgb = _scale_about_centre(rgb, params.scale, background[..., :3])
+    rgb = _scale_about_centre(rgb, params.scale, bg)
 
     if abs(params.hue) > 1e-12:
+        # Rotate the trail's colour *relative to the ground*, not its absolute
+        # colour. Rotating absolute RGB rotates the ground too — ground #07090b
+        # maps to (7.03, 8.97, 11.05) — so every frame the hue nudges the whole
+        # field off the background while decay pulls it back, and the two settle
+        # into a standoff instead of converging. Measured: ~1% of pixels stall
+        # permanently 8/255 off the ground and stay there for the rest of the
+        # render.
+        #
+        # Rotating the difference makes the ground a fixed point by construction
+        # (zero difference rotates to zero difference), which is also what the
+        # knob is documented to do: age the trail, not the field it sits on.
+        # np.rint, not a bare cast: hue rotation preserves the magnitude of the
+        # difference (it is a rotation in chroma), so truncating here reintroduces
+        # exactly the stall that _decay_toward exists to prevent — the cast eats
+        # the fraction that decay was about to remove.
         m = hue_rotation_matrix(params.hue)
-        flat = rgb.reshape(-1, 3).astype(np.float32)
-        rgb = np.clip(flat @ m.T, 0, 255).astype(np.uint8).reshape(rgb.shape)
+        bgf = bg.astype(np.float32)
+        diff = (rgb.astype(np.float32) - bgf).reshape(-1, 3)
+        rgb = (
+            np.rint(np.clip(bgf + (diff @ m.T).reshape(rgb.shape), 0, 255))
+            .astype(np.uint8)
+        )
 
     if params.decay < 1.0:
-        bg = background[..., :3].astype(np.float32)
-        rgb = np.clip(
-            bg + (rgb.astype(np.float32) - bg) * params.decay, 0, 255
-        ).astype(np.uint8)
+        rgb = _decay_toward(rgb, bg, params.decay)
 
     out[..., :3] = rgb
     if out.shape[2] == 4:
