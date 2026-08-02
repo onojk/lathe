@@ -38,6 +38,12 @@ from .mobject.geometry.polygram import *
 from .mobject.geometry.shape_matchers import *
 from .mobject.geometry.tips import *
 from .mobject.mobject import *
+# CUT T1 — the Pango path only. `svg_mobject` is here because Text is built on
+# it, not for its own sake. Tex/MathTex, DecimalNumber, Table, Brace, graphing
+# and the rest of the text cut's casualties stay deleted; LaTeX is not a
+# dependency of this fork and must not become one again.
+from .mobject.svg.svg_mobject import *
+from .mobject.text.text_mobject import *
 from .mobject.types.image_mobject import *
 from .mobject.types.point_cloud_mobject import *
 from .mobject.types.vectorized_mobject import *

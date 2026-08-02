@@ -1,17 +1,61 @@
-.venv/
-work/media/
-out/
+# Nothing here affects files git is ALREADY tracking. These patterns keep new
+# output out of the tree; anything already committed stays committed until it is
+# explicitly `git rm --cached`ed.
+
+# ── Python ────────────────────────────────────────────────────────────────
 __pycache__/
-work/media_cuta/
-work/media_cuta14/
-work/media_cutc/
-work/media_cutd/
-work/media_regress/
-work/media_reg2/
-work/media_cute1/
-work/media_cute2/
-work/media_cute3/
-work/media_cutf1/
-work/media_cutf2/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.coverage
+.coverage.*
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ── Render output ─────────────────────────────────────────────────────────
+# manim's own media tree, plus every per-cut output dir. The evidence that is
+# meant to be public lives in baseline/ as stills, not here as video.
+media/
+out/
+work/media/
+work/media_*/
 work/pairs/
-work/media_reg*/
+
+# ── Films ─────────────────────────────────────────────────────────────────
+# Hundreds of MB of mp4. GitHub soft-limits 50 MB/file and hard-limits 100 MB.
+# A film worth showing goes on a Release (2 GB/file), never in the tree.
+work/films/
+*.mp4
+*.mkv
+*.mov
+*.webm
+
+# ── Audio ─────────────────────────────────────────────────────────────────
+# The source songs are music, not code, and they are not part of this repo.
+*.wav
+*.flac
+*.aiff
+*.aif
+*.m4a
+*.mp3
+*.ogg
+
+# ── Check / probe artefacts ───────────────────────────────────────────────
+work/checks/
+work/**/*.log
+work/**/*.time
+work/**/*.npy
+work/**/*.md5
+*.bak
+
+# ── OS and editor ─────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/

@@ -242,6 +242,13 @@ with is fixed.
 
 ## Phase 4 — cut B: time-driven chunked render loop
 
+> **CORRECTED IN PHASE 11.** The "8/8 scenes, 960 frames, all byte-identical"
+> result below was measured while the driver was rendering frozen scenes, and
+> `--verify` could not detect that because it compared two renders that were both
+> frozen in the same way. The conclusion survives — all eleven scene families
+> were re-verified on genuinely moving scenes after the fix — but the evidence
+> quoted below is not the evidence that supports it. See phase 11.
+
 `manim/scene/chunked.py`, driver `work/cut_b.py`.
 
 ### What changed
@@ -359,6 +366,20 @@ report rather than assume.
 Cost of exactness: redundant compositing. Four chunks of a feedback scene
 composite 1.50x the frame count. Chunking buys parallelism and resumability, not
 a reduction in total work — and for a feedback scene it never will.
+
+> **CORRECTED IN PHASE 12 — it does not buy parallelism either.** Under exact
+> replay every chunk composites from frame 0 to its *own end*, so the last chunk
+> alone does the whole film's compositing while the other seven compete with it
+> for cores. The wall clock of a chunked feedback render is therefore bounded
+> below by the serial render, and the contention makes it worse. Measured on
+> `OneRungPerRevolution`, 5634 frames at 1080p: **8 workers / 8 chunks took
+> 34:39 wall and 10,480 s CPU; 1 worker / 1 chunk took 30:10 wall and 1,980 s
+> CPU** — 5.3x the CPU to be *slower*. (The serial run was contended for most of
+> its life and the 8-worker run was not, so the true gap is wider: the
+> uncontended single-process rate of 0.248 s/frame puts serial at ~23:17.)
+> **Chunking a feedback scene buys resumability, and only that.** Render them
+> serial. Chunking still buys real parallelism for a scene with `decay = 0`,
+> where `step_only == n0` and no chunk replays anything.
 
 ### Refused rather than approximated
 
@@ -653,6 +674,16 @@ period the law is stated in. Stills at `baseline/cutE1_*.png`.
 ---
 
 ## Phase 8 — cut E2: buffer fold (branch `cut-e2-bufferfold`)
+
+> **CORRECTED IN PHASE 11.** The exactness measurements in this section were
+> taken through cut B's chunked driver while it was silently rendering *frozen*
+> scenes — updaters were stripped before the frame loop ran. The feedback buffer
+> still evolved, so the numbers below are not nonsense, but they describe a
+> static drawing decaying, not a moving piece. **The headline conclusion here —
+> that the fold made chunk-exactness easier and `horizon()` was sufficient and
+> conservative — is wrong.** Redone on a moving scene, a `horizon()`-length
+> warm-up gets an entire chunk wrong. See phase 11. The *description* of what the
+> fold does, and the corrected idempotence claim, both stand.
 
 `manim/camera/buffer_fold.py`, wired into cut A's feedback path, demo
 `work/cut_e2.py`.
@@ -1042,3 +1073,112 @@ render.
   A bound that is *derived* rather than tuned would make bounded chunking usable;
   the current honest position is that the exact default costs redundant
   compositing and that is that.
+
+---
+
+## Phase 12 — cut T: the glyph thread
+
+Three findings that generalise past this thread, then the restore and the film.
+
+### T5a — the envelope law: `envelope = 180 deg / gcd(N, M)`
+
+Every beat measured in this project — E2, E3, F2, T4, T5 — is one equation, and
+it was never written down because each case was solved by hand.
+
+A geometry fold at `N` emits `2N` images, so its angular period is `180/N`
+degrees. A buffer fold at `M` emits `2M`, period `180/M`. The envelope is the
+smallest angle that is a whole number of both:
+
+    envelope = lcm(180/N, 180/M) = 180 / gcd(N, M)
+
+**Verified numerically over all 1600 pairs `N, M` in 1..40: zero mismatches.**
+It reproduces every case previously read off a render:
+
+| N | M | gcd | envelope | where |
+|---:|---:|---:|---:|---|
+| 16 | 10 | 2 | 90 deg | F2 `Beat1610` |
+| 16 | 7 | 1 | **180 deg** | F2 `Beat167` |
+| 16 | 6 | 2 | 90 deg | F2 `Beat166` |
+| 16 | 16 | 16 | 11.25 deg | E3 `Matched1616` |
+| 6 | 7 | 1 | **180 deg** | T5 outer |
+| 7 | 7 | 7 | 25.71 deg | T5 middle (matched) |
+| 5 | 7 | 1 | **180 deg** | T5 inner |
+
+**It settles F2's own open puzzle.** F2 recorded that M=6 "shares M=10's 4-fold
+envelope and reads much like it despite the far larger wedge, which suggests it
+is the *envelope period*, not the size of the mismatch, that governs whether a
+beat reads as structure." That reading was right and now has a reason:
+`gcd(16, 6) = gcd(16, 10) = 2`, so both give exactly 90 degrees. The size of the
+mismatch is not what the eye is reading; the gcd is.
+
+**The consequence worth stating: the envelope is quantised, not tunable.** The
+only values reachable are `180/g` for integer `g` — 180, 90, 60, 45, 36, 30,
+25.714, 22.5, ... There is no way to ask for a 120-degree envelope. So a 2-fold
+envelope (180 deg, F2's best) is *exactly the coprime case*, and the design rule
+is: **choose M first, then N is only a coarse/fine choice** — coprime to M for
+the beat, a multiple of M for matched. At M=7 every N from 1..40 except 7, 14,
+21, 28, 35 gives 180 degrees, so "which N" is a question about image count and
+image size, never about the beat.
+
+### T5b — a per-frame buffer operation cannot accumulate past the horizon
+
+`feedback_hue` is turns *per frame*, and the obvious way to report it is to
+integrate over the film. For T5 that integral is **1122 degrees**, three full
+turns, which sounds like a lot and means nothing.
+
+The rotation is applied to the *decayed buffer*, and the buffer forgets. Nothing
+survives 5634 frames to be rotated 1122 degrees. What a viewer can see is the
+hue difference between a fresh mark and the oldest history still visible, which
+is `rate x horizon`:
+
+| drawn arc | decay | horizon | visible travel |
+|---:|---:|---:|---:|
+| 0.00 | 0.9600 | 136 | **27.1 deg** |
+| 0.50 | 0.9200 | 67 | 13.3 deg |
+| 1.00 | 0.8800 | 44 | 8.8 deg |
+
+**This is general to every per-frame operation on the feedback buffer, not just
+hue.** `scale` has the same property — 0.9985 per frame is 0.105 over 1500
+frames and 0.80 over a 136-frame memory, and only the second number describes
+anything anyone sees. It is why the T4b Burn had to be re-denominated when its
+decay changed: the per-frame constant is not the quantity, `constant^horizon`
+is. Report per-frame knobs as their effect across the memory, and treat any
+film-length integral of one as a units error.
+
+### T5c — `Features.load()` synthesises silently, and what that looks like
+
+`deck.Features.load(path)` falls back to `cls.synth(duration=45.0, ...)` when
+`path` does not exist. It does not warn and it does not raise. That is a good
+default for a demo — every scene runs with nothing but manim installed, which is
+what the docstring promises — and a live hazard for a deliverable.
+
+Recorded as a **symptom**, because the fix is obvious and recognising it is not:
+
+- the track is suddenly **45 seconds** long whatever song was supposed to be there;
+- onset count is wrong by a factor of ~3 (198 instead of 650);
+- **everything keyed to onsets bunches into the first third of the film** and the
+  rest is empty;
+- `f.duration` reads 45.0;
+- no error, no warning, no traceback, and the render completes normally.
+
+The trigger here was a relative path — `"work/features_mm26.json"` resolves
+against the cwd, and `cut_b.py` runs from the repo root while a probe runs from
+`work/`, so the same string meant two different files. `cut_t5.py` now resolves
+against `Path(__file__)` and refuses to build if the file is missing or the
+duration is not the song's.
+
+### T5d — memory cannot be per-layer. The brief asked for it and was wrong.
+
+T5's rings were specified as quieting inward through "smaller GSCALE, lower
+stroke opacity, shorter memory". The first two are per-layer properties. The
+third is not: **decay belongs to the single feedback buffer and the buffer is
+the whole frame**, so there is exactly one memory in a scene and every layer
+shares it.
+
+What a layer can control is how much it deposits per frame. A mark redrawn in
+the same place converges to `a/(1 - (1-a)d)` of full brightness, so stroke
+opacity sets both the level it reaches and how many frames it takes to get
+there. That is what the inward quieting actually is — an opacity effect wearing
+a memory costume — and the distinction matters because the two come apart the
+moment anything stops being redrawn.
+
