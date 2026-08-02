@@ -28,10 +28,12 @@ DURATION = 6.0
 N_FOLD = 16
 DISORDER_SEED = 23
 SEED = 11
+TRACK = None           # path to a features.json, or None for the synthetic track
+SOUND = None           # path to the wav, for a muxed preview
 
 
 def _features():
-    return Features.load(None, duration=max(DURATION, 45.0))
+    return Features.load(TRACK, duration=max(DURATION, 45.0))
 
 
 def _motif(wedge):

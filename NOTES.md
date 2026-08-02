@@ -931,6 +931,109 @@ needs re-checking against it.
 
 ---
 
+## Phase 11 — cut G
+
+### G1 — the legibility metric FAILED. No finer ladder was run.
+
+Every threshold in cuts D, E1 and F1 was read by eye. The plan was to replace
+that with a criterion and only then run a 0.02 ladder. The criterion does not
+work, so **the ladder was not run**.
+
+#### What was built
+
+Every law here is a **symmetry operation** — some transform `T` the image should
+be invariant under — so legibility can be one number for all of them:
+
+    L = corr(I, T(I))            Pearson
+
+    arm field    "every cell is identical"    -> translate by one lattice pitch (44.58 px)
+    2N-rosette   "these images are one image" -> rotate by 2*wedge = 2*pi/N
+
+(2*wedge, not wedge: adjacent images are *mirrored*, so one wedge maps an image
+onto its own reflection. Two lands like-on-like.)
+
+Rosettes are measured on a polar unroll where the rotation is a circular shift
+and has no edge effects at all.
+
+#### One confound found and removed
+
+Nearest-neighbour polar sampling scored a **perfect** rosette at only 0.75-0.82
+instead of ~1.0 — it was measuring raster aliasing as if it were disorder, because
+rotating a figure drawn on a pixel grid resamples its thin strokes differently.
+Bilinear sampling lifts slack-0 to 0.89-0.96. That is a real improvement and it
+is why the failure below can be blamed on the metric rather than on the sampling.
+
+#### The measurements (bilinear, `f120` stills, cut F1 renders)
+
+| slack | Arm (orientation) | R08 | R16 | R32 |
+|---|---:|---:|---:|---:|
+| 0.00 | 0.8284 | 0.8899 | 0.9438 | 0.9619 |
+| 0.05 | 0.8043 | 0.7662 | 0.8985 | 0.9485 |
+| 0.10 | 0.7716 | 0.6002 | 0.7912 | 0.9122 |
+| 0.15 | 0.7391 | 0.5040 | 0.6915 | 0.8621 |
+| 0.20 | 0.7033 | 0.4480 | 0.5971 | 0.8084 |
+| 0.25 | 0.6516 | 0.4209 | 0.5403 | 0.7558 |
+| 0.35 | 0.5118 | 0.3684 | 0.4790 | 0.6678 |
+
+#### Why it fails — three independent ways
+
+**1. No absolute threshold exists.** For each law, the L-value the metric would
+have to cross inside the eye's band:
+
+| law | eye band | required L range |
+|---|---|---|
+| Arm | 0.20-0.25 | 0.703 - 0.652 |
+| R08 | 0.175-0.225 | 0.476 - 0.435 |
+| R16 | 0.125-0.175 | 0.741 - 0.644 |
+| R32 | 0.15-0.20 | 0.862 - 0.808 |
+
+The intersection of those four ranges is **empty** — `[0.808, 0.476]` is not an
+interval. No single cutoff can agree with the eye on all four.
+
+**2. No relative criterion either.** Normalised over each law's own range, the
+curves are different *shapes*:
+
+```
+Arm  1.00 0.92 0.82 0.72 0.60 0.44 0.00
+R08  1.00 0.76 0.44 0.26 0.15 0.10 0.00
+R16  1.00 0.90 0.67 0.46 0.25 0.13 0.00
+R32  1.00 0.95 0.83 0.66 0.48 0.30 0.00
+```
+
+R08 has already fallen 56% of its range by slack 0.10, where R32 has fallen 17%.
+A "50% of the way down" knee gives 3/4 in band and misses R08 by a factor of two
+(0.091 against an eye band of 0.175-0.225). The curves also have not bottomed out
+by 0.35, so "the way down" depends on where the ladder happens to stop — the
+criterion is not even well defined.
+
+**3. It is not one criterion.** The arm field needed a *different* metric
+entirely. Autocorrelation under translation put its knee at 0.090; only
+orientation concentration put it at 0.232, inside the band. Two metrics for four
+laws is not the thing that was being built.
+
+The spectral alternative was no better: knees at R08 0.111, R16 0.161, R32 0.227
+against eye bands of 0.175-0.225, 0.125-0.175, 0.15-0.20 — also 2/4.
+
+#### Why, in one sentence
+
+**The metric measures registration; the eye measures identity.** Correlation asks
+"do the images land on each other". A viewer looking at N=8 — sixteen large,
+widely separated images — compares them *pairwise* and sees the same shape
+slightly misplaced, which still reads as a law. Correlation cannot represent that
+distinction: to it, "same shape, moved" and "different shape" are the same
+failure. The disagreement is therefore largest exactly where images are big and
+few, which is exactly what R08 shows.
+
+**Consequence: the F1 thresholds stand as eye readings, with their 0.05
+resolution, and the question of whether coarse laws tolerate more than fine ones
+remains open.** A finer ladder would not settle it — it would just produce rungs
+closer together than the instrument that reads them. Settling it needs either a
+metric that models identity rather than registration, or a different experimental
+design (forced-choice between two rungs, several observers), and neither is a
+render.
+
+---
+
 ## Still open
 
 - **`WanderBurn` vs `WanderTunnel`** — which scale direction is the default. Both
