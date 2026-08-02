@@ -70,14 +70,49 @@ if TYPE_CHECKING:
 __all__ = ["ChunkedScene", "ChunkPlan", "frame_range", "drive"]
 
 
+class _WaitReached(Exception):
+    """Raised by :meth:`ChunkedScene.wait` to stop ``construct`` at the wait.
+
+    Not an error. See :class:`ChunkedScene` for why aborting is the only correct
+    thing to do here.
+    """
+
+    def __init__(self, duration: float):
+        super().__init__(duration)
+        self.duration = float(duration)
+
+
 class ChunkedScene(Scene):
     """A Scene whose one long ``wait()`` is driven from outside, frame by frame.
 
-    The pieces are all shaped ``construct() -> add mobjects, add updaters, one
-    long wait()``. Cut B needs the first part to happen and the second part not
-    to, so that it can run the frame loop itself. Overriding ``wait`` is enough:
-    under a driver it records how long the scene *would* have waited and returns
-    immediately, leaving the scene built and the updaters attached.
+    The pieces are all shaped::
+
+        construct():
+            ... add mobjects ...
+            group.add_updater(step)
+            self.wait(DURATION)
+            group.remove_updater(step)
+
+    Cut B needs the first part to happen and the wait not to. **It also needs
+    everything after the wait not to happen**, and that is the subtle part: if
+    ``wait()`` merely records its duration and returns, ``construct`` runs on and
+    calls ``remove_updater``, so the driver then steps a scene with no updaters
+    attached and renders the same frozen frame for the whole chunk.
+
+    That is exactly the bug this class shipped with from cut B until cut G2 —
+    see NOTES phase 11. It was invisible because ``--verify`` compares a whole
+    render against a chunked one and *both* went through this path, so both were
+    frozen in the same way and agreed perfectly.
+
+    So ``wait()`` raises :class:`_WaitReached` instead, and :func:`build` catches
+    it. ``construct`` stops at the wait with the scene exactly as the author left
+    it, updaters attached.
+
+    **Limitation, stated rather than worked around:** driving stops at the
+    *first* ``wait()``. A scene with several waits will only have its first one
+    driven. Every piece in this fork is one long wait by design, so this is the
+    right trade — but it is a real restriction and a multi-wait scene must not be
+    driven through this path expecting the later waits to appear.
 
     Outside a driver this is an ordinary Scene and ``wait`` does what it always
     did, so the same class still renders through the stock CLI.
@@ -99,7 +134,7 @@ class ChunkedScene(Scene):
                 "frame count would not be knowable in advance, so chunk "
                 "boundaries would not line up."
             )
-        self._driven_seconds += float(duration)
+        raise _WaitReached(duration)
 
 
 @dataclass(frozen=True)
@@ -246,7 +281,25 @@ def build(scene_class: type[Scene], **kwargs) -> tuple[Scene, float]:
     scene._driving = True
     scene._driven_seconds = 0.0
     scene.setup()
-    scene.construct()
+    try:
+        scene.construct()
+    except _WaitReached as w:
+        scene._driven_seconds = w.duration
+    else:
+        # construct finished without ever waiting: nothing to drive.
+        logger.warning(
+            "%s.construct() returned without calling wait(); there is nothing "
+            "for the chunked driver to run.", scene_class.__name__,
+        )
+    if not any(m.get_updaters() for m in scene.mobjects):
+        # Cheap guard against the exact failure this class used to have. A scene
+        # with no updaters renders the same frame forever, and a chunked render
+        # of it would "verify" perfectly while being wrong.
+        logger.warning(
+            "%s has no updaters attached after build(); every frame will be "
+            "identical. If that is not intended, the scene's updaters were "
+            "removed before the driver could run them.", scene_class.__name__,
+        )
     return scene, scene._driven_seconds
 
 
